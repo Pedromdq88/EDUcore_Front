@@ -1,15 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-
-import { Fee } from './fee';
-
-describe('Fee', () => {
-  let service: Fee;
-
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { FeeService } from './fee';
+describe('FeeService', () => {
+  let service: FeeService;
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(Fee);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+    service = TestBed.inject(FeeService);
   });
-
   it('should be created', () => {
     expect(service).toBeTruthy();
   });

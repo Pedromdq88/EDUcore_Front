@@ -1,15 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-
-import { Announcements } from './announcements';
-
-describe('Announcements', () => {
-  let service: Announcements;
-
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AnnouncementService } from './announcements';
+describe('AnnouncementService', () => {
+  let service: AnnouncementService;
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(Announcements);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+    service = TestBed.inject(AnnouncementService);
   });
-
   it('should be created', () => {
     expect(service).toBeTruthy();
   });

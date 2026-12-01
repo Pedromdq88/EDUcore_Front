@@ -4,6 +4,8 @@
 .btn-secondary:hover { background-color: #f1f5f9; }
 .btn-danger { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .btn-danger:hover { background-color: #fee2e2; }
+.btn-danger:disabled { background-color: #f1f5f9; color: #475569; border-color: #cbd5e1; cursor: not-allowed; }
+.deactivation-reason { color: #475569; margin: 0 0 1rem; }
 .detail-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
 .user-header { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 1rem; margin-bottom: 1.5rem; }
 .avatar { width: 4rem; height: 4rem; border-radius: 9999px; background: #047857; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.25rem; }
@@ -39,3 +41,14 @@
 .staff-assignment-details .staff-lead{border-radius:20px;padding:4px 9px;background:#d1fae5;color:#065f46;font-weight:750}
 @media(max-width:750px){.staff-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.user-header{flex-wrap:wrap}}
 @media(max-width:480px){.staff-info-grid{grid-template-columns:1fr}.section-block{padding:16px}}
+.transfer-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  border: 1px solid #cbd5e1;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  color: #0f172a;
+}
+.transfer-dialog::backdrop { background: rgb(15 23 42 / 65%); }
+.transfer-dialog .action-buttons { margin-top: 1rem; justify-content: flex-end; }
+.transfer-acknowledgment { display: flex; align-items: baseline; gap: .5rem; margin-bottom: 1rem; }
+.transfer-dialog button:disabled { opacity: .55; cursor: not-allowed; }

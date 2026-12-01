@@ -5,7 +5,6 @@ export interface Assignment {
   shift: string;
   isClassroomTeacher: boolean;
 }
-
 export interface Teacher {
   id?: string;
   firstName: string;
@@ -19,9 +18,12 @@ export interface Teacher {
   classroom: string | null;
   status: string;
   tenantId?: string;
+  principalDirector?: boolean;
+  directorshipRecoveryRequired?: boolean;
+  canDeactivate?: boolean;
+  canReceiveDirectorship?: boolean;
   assignments: Assignment[];
 }
-
 export interface Portfolio {
   id?: string;
   staffId: string;
