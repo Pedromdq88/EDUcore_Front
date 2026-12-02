@@ -9,11 +9,12 @@ import { ActivatedRoute } from '@angular/router';
 import { getMultiTenantHeaders } from '../../../services/tenant/tenant';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
-import { from, concatMap, toArray, forkJoin } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { FeeService } from '../../../services/fee/fee';
 import { EmailVerificationService } from '../../../services/verification/email-verification';
 import { StudentService } from '../../../services/student/student';
 import { TenantService } from '../../../services/tenant/tenant';
+import { schoolDate } from '../../../utils/school-date';
 @Component({
   selector: 'app-fee-list',
   standalone: true,
@@ -56,10 +57,12 @@ export class FeeList implements OnInit {
     this.feesLoadingState.set(value);
   }
   private requestId = 0;
-  emails: any = {
+  readonly emails = signal({
     receiptEmail: '',
     feeQueryEmail: ''
-  };
+  });
+  readonly emailContactsLoading = signal(true);
+  readonly emailContactsError = signal(false);
   private savedEmails: any = {
     receiptEmail: '',
     feeQueryEmail: ''
@@ -109,8 +112,6 @@ export class FeeList implements OnInit {
     number: 0,
     name: 'Matrícula'
   }, ...[
-    'Ene',
-    'Feb',
     'Mar',
     'Abr',
     'May',
@@ -122,7 +123,7 @@ export class FeeList implements OnInit {
     'Nov',
     'Dic'
   ].map((name, i) => ({
-    number: i + 1,
+    number: i + 3,
     name
   }))];
   constructor(private studentsApi: StudentService, private feesApi: FeeService, private school: TenantService, private http: HttpClient, private route: ActivatedRoute, private emailVerification: EmailVerificationService) {
@@ -227,21 +228,25 @@ export class FeeList implements OnInit {
     });
     this.feesApi.getInstitutionalEmails().subscribe({
       next: e => {
-        this.emails = {
-          ...this.emails,
-          ...e
+        const emails = {
+          receiptEmail: e?.receiptEmail?.trim() || '',
+          feeQueryEmail: e?.feeQueryEmail?.trim() || ''
         };
-        this.savedEmails = {
-          ...this.emails
-        };
-        this.emailForm.patchValue(this.emails, {
+        this.emails.set(emails);
+        this.savedEmails = emails;
+        this.emailContactsLoading.set(false);
+        this.emailForm.patchValue(emails, {
           emitEvent: false
         });
       },
-      error: () => { }
+      error: () => {
+        this.emailContactsError.set(true);
+        this.emailContactsLoading.set(false);
+      }
     });
   }
   openStudent(id: string): void {
+    if (this.busy) return;
     if (!this.academicYear || this.loading) {
       this.error = 'Esperá a que cargue el ciclo lectivo de la institución.';
       return;
@@ -252,6 +257,7 @@ export class FeeList implements OnInit {
     this.loadFees();
   }
   async closeStudent(): Promise<void> {
+    if (this.busy) return;
     if (this.pending.size > 0 && !(await this.dialogs.confirm('Tenés cambios de cuotas sin guardar. ¿Querés descartarlos?')))
       return;
     ++this.requestId;
@@ -293,12 +299,17 @@ export class FeeList implements OnInit {
     const f = this.feeFor(number);
     if (!f)
       return 'INACTIVE';
-    if (this.pending.has(number))
-      return f.status === 'PAID' ? 'PENDING' : 'PAID';
+    if (this.pending.has(number)) {
+      if (f.status !== 'PAID') return 'PAID';
+      const today = schoolDate();
+      if (f.dueDate && today > f.dueDate) return 'OVERDUE';
+      return number === 0 || today >= `${this.academicYear}-${String(number).padStart(2, '0')}-01`
+        ? 'PENDING' : 'INACTIVE';
+    }
     return String(f.status || 'INACTIVE').toUpperCase();
   }
   togglePreview(number: number): void {
-    if (!Number.isInteger(number) || number < 0 || number > 12)
+    if (!this.months.some(month => month.number === number) || !this.feeFor(number))
       return;
     if (!this.editMode || !this.canEdit || this.busy)
       return;
@@ -308,6 +319,7 @@ export class FeeList implements OnInit {
       this.pending.add(number);
   }
   async cancelEdit(ask = true): Promise<void> {
+    if (this.busy) return;
     if (ask && this.pending.size > 0 && !(await this.dialogs.confirm('Tenés cambios sin guardar. ¿Querés descartarlos?')))
       return;
     this.editMode = false;
@@ -320,9 +332,7 @@ export class FeeList implements OnInit {
       this.error = 'El ciclo lectivo debe estar entre 2000 y 2100.';
       return;
     }
-    const changes = [...this.pending];
-    if (changes.some(month => !Number.isInteger(month) || month < 0 || month > 12))
-      return;
+    const changes = [...this.pending].map(monthNumber => ({ monthNumber, paid: this.feeFor(monthNumber)?.status !== 'PAID' }));
     if (!changes.length) {
       this.cancelEdit();
       return;
@@ -330,18 +340,16 @@ export class FeeList implements OnInit {
     this.busy = true;
     this.error = '';
     this.message = '';
-    from(changes).pipe(concatMap(month => this.feesApi.toggleStudentFee(this.selectedStudentId, this.academicYear, month)), toArray()).subscribe({
-      next: () => {
+    this.feesApi.savePayments(this.selectedStudentId, this.academicYear, changes).subscribe({
+      next: fees => {
+        this.fees.set(fees);
         this.busy = false;
         this.message = 'Se guardaron los cambios de pagos.';
         this.cancelEdit(false);
-        this.loadFees();
       },
       error: e => {
         this.busy = false;
-        this.cancelEdit(false);
-        this.loadFees();
-        this.error = this.readError(e, 'No se pudieron guardar todos los pagos. Se recargó el estado real; verificá los meses antes de reintentar.');
+        this.error = this.readError(e, 'No se pudieron guardar los cambios. Podés volver a intentarlo.');
       }
     });
   }
@@ -458,9 +466,7 @@ export class FeeList implements OnInit {
     this.feesApi.updateInstitutionalEmails(emails).subscribe({
       next: () => {
         this.emailBusy = false;
-        this.emails = {
-          ...emails
-        };
+        this.emails.set(emails);
         this.savedEmails = {
           ...emails
         };

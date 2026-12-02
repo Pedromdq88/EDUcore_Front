@@ -72,13 +72,13 @@
   }
   @else {
     <div class="fee-detail-nav">
-      <button class="fee-back" (click)="closeStudent()">
+      <button class="fee-back" [disabled]="busy" (click)="closeStudent()">
         <span class="material-icons-outlined">arrow_back</span> Volver a la lista
       </button>
       <div class="fee-actions">
         @if(canEdit){
           @if(!editMode){
-            <button class="fee-primary" type="button" (click)="editMode=true">Editar pagos</button>
+            <button class="fee-primary" type="button" [disabled]="feesLoading || !fees().length" (click)="editMode=true">Editar pagos</button>
           }
           @else {
             <span class="fee-edit-indicator">{{pendingCount}} cambios sin guardar</span>
@@ -134,8 +134,8 @@
               [class.inactive]="statusFor(m.number)==='INACTIVE'"
               [class.paid]="statusFor(m.number)==='PAID'"
               [class.overdue]="statusFor(m.number)==='OVERDUE' || statusFor(m.number)==='PENDING'"
-              [class.changed]="statusFor(m.number)!==feeFor(m.number)?.status"
-              [disabled]="!editMode||busy"
+              [class.changed]="feeFor(m.number) && statusFor(m.number)!==feeFor(m.number)?.status"
+              [disabled]="!editMode||busy||!feeFor(m.number)"
               (click)="togglePreview(m.number)">
               <strong>{{m.name}}</strong>
               <span class="material-icons-outlined">{{statusFor(m.number)==='PAID'?'check_circle':statusFor(m.number)==='INACTIVE'?'remove_circle_outline':'error_outline'}}</span>
@@ -297,9 +297,14 @@
 <ng-template #feeContacts>
   <section class="fee-contacts" aria-label="Correos de cuotas">
     <h3>Canales oficiales</h3>
+    @if(emailContactsLoading()){
+      <p class="eco-muted" role="status">Cargando correos institucionales…</p>
+    } @else if(emailContactsError()){
+      <p class="eco-error" role="alert">No se pudieron cargar los correos institucionales.</p>
+    } @else {
     @for (contact of [
-      { label: 'Enviar comprobante de pago', email: emails.receiptEmail },
-      { label: 'Consultar cómo abonar', email: emails.feeQueryEmail }
+      { label: 'Enviar comprobante de pago', email: emails().receiptEmail },
+      { label: 'Consultar cómo abonar', email: emails().feeQueryEmail }
     ]; track contact.label) {
       <div class="fee-contact">
         <div>
@@ -319,5 +324,6 @@
       <button type="button" class="fee-back" (click)="openEmailModal()">Modificar correos</button>
     }
     <p role="status" class="fee-copy-status">{{copyEmailStatus()}}</p>
+    }
   </section>
 </ng-template>

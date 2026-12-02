@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TenantService } from '../../services/tenant/tenant';
 import { landingFor } from '../../guards/roles';
+import { hasClassroomForum, schoolLevel } from '../../education-level';
 interface AuthResult {
   token: string;
   email: string;
@@ -19,6 +20,11 @@ interface AuthResult {
   styleUrl: './login.css'
 })
 export class Login implements OnInit {
+  readonly schoolLevel = schoolLevel;
+  readonly dni = new FormControl({value: '', disabled: true}, {
+    nonNullable: true, validators: [Validators.required, Validators.pattern(/^[0-9]{6,8}$/)]
+  });
+  studentMode = false;
   institutions = signal<any[]>([]);
   private readonly errorState = signal('');
   get error(): string {
@@ -61,16 +67,36 @@ export class Login implements OnInit {
     this.loginForm = new FormGroup({
       institutionId: this.institutionId,
       email: this.email,
+      dni: this.dni,
       password: this.password,
     });
+  }
+  get availableSchools() {
+    return this.institutions().filter(school => !this.studentMode || hasClassroomForum(school.educationLevel));
+  }
+  toggleStudentMode(): void {
+    if (this.loading) return;
+    this.studentMode = !this.studentMode;
+    this.error = '';
+    this.password.reset();
+    if (this.studentMode) {
+      this.email.disable();
+      this.dni.enable();
+    } else {
+      this.dni.disable();
+      this.email.enable();
+    }
+    const schools = this.availableSchools;
+    if (!schools.some(school => school.id === this.institutionId.value))
+      this.institutionId.setValue(schools.length === 1 ? schools[0].id : '');
   }
   ngOnInit(): void {
     this.tenantService.getPublicInstitutions().subscribe({
       next: (list) => {
         this.institutions.set(list);
         this.institutionsLoading = false;
-        if (list.length === 1)
-          this.institutionId.setValue(list[0].id);
+        if (this.availableSchools.length === 1)
+          this.institutionId.setValue(this.availableSchools[0].id);
       },
       error: (err) => {
         this.institutionsLoading = false;
@@ -101,15 +127,16 @@ export class Login implements OnInit {
       this.error = 'Revisá los campos marcados del formulario.';
       return;
     }
-    if (!this.institutionId.value || !this.email.value.trim() || !this.password.value) {
-      this.error = 'Completá institución, correo y contraseña.';
+    if (!this.institutionId.value || (!this.studentMode && !this.email.value.trim()) || !this.password.value) {
+      this.error = 'Completá la institución y tus datos de acceso.';
       return;
     }
     this.error = '';
     this.loading = true;
-    this.http.post<AuthResult>('/api/v1/auth/login', {
+    const identity = this.studentMode ? { dni: this.dni.value } : { email: this.email.value.trim() };
+    this.http.post<AuthResult>(this.studentMode ? '/api/v1/auth/student-account/login' : '/api/v1/auth/login', {
       institutionId: this.institutionId.value,
-      email: this.email.value.trim(),
+      ...identity,
       password: this.password.value
     }).subscribe({
       next: async (data) => {
@@ -119,12 +146,13 @@ export class Login implements OnInit {
           return;
         }
         sessionStorage.setItem('educore_access_token', data.token);
-        sessionStorage.setItem('current_user_email', data.email);
+        sessionStorage.setItem('current_user_email', data.role === 'STUDENT' ? '' : data.email);
         sessionStorage.setItem('current_user_role', data.role);
         sessionStorage.setItem('educore_requires_password_change', String(!!data.requiresPasswordChange));
         sessionStorage.setItem('current_institution_id', data.institutionId);
         const school = this.institutions().find(i => i.id === data.institutionId);
         sessionStorage.setItem('current_institution_name', school?.name || 'Institución activa');
+        sessionStorage.setItem('current_institution_level', school?.educationLevel || '');
         try {
           if (!await this.router.navigate([data.requiresPasswordChange ? '/change-password' : landingFor(data.role)]))
             this.error = 'No se pudo abrir el inicio. Volvé a intentar.';

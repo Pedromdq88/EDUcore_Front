@@ -4,6 +4,7 @@ export const SESSION_KEYS = [
   'current_user_email',
   'current_institution_id',
   'current_institution_name',
+  'current_institution_level',
   'educore_requires_password_change'
 ] as const;
 export function clearLocalSession(): void {

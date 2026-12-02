@@ -10,7 +10,7 @@
       <p class="login-subtitle">Sistema de Gestión Escolar · Multi-Tenant</p>
     </div>
     <div class="login-separator">
-      <span>ACCESO INSTITUCIONAL</span>
+      <span>{{ studentMode ? 'ACCESO ESTUDIANTIL' : 'ACCESO INSTITUCIONAL' }}</span>
     </div>
     <form class="login-form" [formGroup]="loginForm" (ngSubmit)="handleLogin()" novalidate>
       <div class="form-group">
@@ -22,14 +22,25 @@
           class="form-control"
           required>
           <option value="">{{ institutionsLoading ? 'Cargando instituciones…' : 'Seleccioná tu institución' }}</option>
-          @for (school of institutions(); track school.id) {
-            <option [value]="school.id">{{ school.name }} · {{ school.educationLevel || 'Nivel Inicial' }}</option>
+          @for (school of availableSchools; track school.id) {
+            <option [value]="school.id">{{ school.name }} · {{ schoolLevel(school.educationLevel).name }}</option>
           }
         </select>
         @if (institutionId.hasError('required') && institutionId.touched) {
           <small class="eco-field-error" role="alert">El campo es obligatorio.</small>
         }
       </div>
+      @if (studentMode) {
+        <div class="form-group">
+          <label for="studentDni">DNI del alumno</label>
+          <input id="studentDni" class="form-control" formControlName="dni" inputmode="numeric"
+                 autocomplete="username" maxlength="8" required>
+          @if (dni.invalid && dni.touched) {
+            <small class="eco-field-error" role="alert">Ingresá entre 6 y 8 dígitos.</small>
+          }
+          <small>Si necesitás recuperar tu acceso, pedile ayuda a tu tutor principal.</small>
+        </div>
+      } @else {
       <div class="form-group">
         <label for="emailInput">Correo institucional</label>
         <div class="input-shell">
@@ -55,6 +66,7 @@
           }
         </div>
       </div>
+      }
       <div class="form-group">
         <label for="passwordInput">Contraseña</label>
         <div class="input-shell">
@@ -90,8 +102,18 @@
         <span class="material-icons-outlined">login</span>
       </button>
     </form>
-    <a class="forgot-link" routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
-    <p class="login-note">El Director ingresa con su cuenta institucional. Los tutores usan su correo y, solo la primera vez, el DNI sin puntos; al entrar deberán cambiar esa clave.</p>
+    <div class="login-actions">
+      @if (!studentMode) {
+        <a class="forgot-link" routerLink="/forgot-password">¿Olvidaste tu contraseña?</a>
+      }
+      <button class="login-mode" type="button" [disabled]="loading" (click)="toggleStudentMode()">
+        <span aria-hidden="true" class="material-icons-outlined">{{ studentMode ? 'arrow_back' : 'school' }}</span>
+        {{ studentMode ? 'Volver al acceso con correo' : 'Soy estudiante' }}
+      </button>
+    </div>
+    @if (!studentMode) {
+      <p class="login-note">El Director ingresa con su cuenta institucional. Los tutores usan su correo y, solo la primera vez, el DNI sin puntos; al entrar deberán cambiar esa clave.</p>
+    }
     <p class="login-help">
       <span class="material-icons-outlined">verified_user</span> Acceso exclusivo para usuarios autorizados por la institución.
     </p>

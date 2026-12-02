@@ -6,7 +6,7 @@ import { clearLocalSession } from '../guards/session';
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/v1/'))
     return next(request);
-  const publicRequest = /^\/api\/v1\/(?:public\/|auth\/(?:login|forgot-password|verify-reset-code|reset-password)(?:\?|$))/.test(request.url);
+  const publicRequest = /^\/api\/v1\/(?:public\/|auth\/(?:login|student-account\/login|forgot-password|verify-reset-code|reset-password)(?:\?|$))/.test(request.url);
   if (publicRequest)
     return next(request);
   const token = sessionStorage.getItem('educore_access_token');

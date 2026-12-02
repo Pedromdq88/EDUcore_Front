@@ -1,0 +1,158 @@
+<main class="view-wrapper attendance">
+  <header class="attendance-header">
+    <div><h2 class="view-title">Asistencia</h2>
+      @if (overview(); as data) { <p>Ciclo lectivo {{data.year}}</p> }
+    </div>
+    <div class="actions">
+      <a class="btn-secondary" routerLink="/calendar">Ver calendario</a>
+      @if (role === 'DIRECTOR' && overview() && !configuring()) {
+        <button type="button" class="btn-secondary" [disabled]="!!date()" (click)="configure()">Configurar límite</button>
+      }
+    </div>
+  </header>
+  @if (error()) { <p class="eco-error" role="alert">{{error()}}</p> }
+  @if (status()) { <p class="saved" role="status">{{status()}}</p> }
+  @if (configuring()) {
+    <form class="eco-card rules" [formGroup]="policyForm" (ngSubmit)="savePolicy()">
+      <label class="form-label">Límite de faltas del ciclo
+        <input class="form-input" type="number" min=".5" max="365" step=".5" formControlName="limit" placeholder="Sin límite configurado">
+      </label>
+      @if (policyForm.controls.limit.invalid && policyForm.controls.limit.touched) {
+        <p class="eco-field-error">Ingresá un número en incrementos de media falta.</p>
+      }
+      <label><input type="checkbox" formControlName="countExcused"> Contar las faltas justificadas en el total</label>
+      <div class="actions">
+        <button class="btn-primary" [disabled]="busy()">Guardar regla</button>
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="configuring.set(false)">Cancelar</button>
+      </div>
+    </form>
+  }
+  @if (overview(); as data) {
+    @if (!data.rooms.length) {
+      <p class="eco-empty">No hay cursos disponibles para tu cuenta.</p>
+    } @else {
+      <section class="eco-card sheet" aria-label="Calendario de asistencia">
+        <div class="filters">
+          <label class="form-label">Curso
+            <select class="form-input" [value]="room()?.id ?? ''" [disabled]="!!date()" (change)="selectRoom($any($event.target).value)">
+              <option value="">Elegí un curso</option>
+              @for (item of data.rooms; track item.id) {
+                <option [value]="item.id">{{item.name}} · {{item.shift === 'AMBOS' ? 'Ambos turnos' : item.shift === 'MANANA' ? 'Mañana' : 'Tarde'}}</option>
+              }
+            </select>
+          </label>
+          @if (room()?.shift === 'AMBOS') {
+            <label class="form-label">Turno
+              <select class="form-input" [value]="shift()" [disabled]="!!date()" (change)="selectShift($any($event.target).value)">
+                <option value="MANANA">Mañana</option><option value="TARDE">Tarde</option>
+              </select>
+            </label>
+          }
+          @if (month(); as view) {
+            <label class="form-label">Alumno
+              <select class="form-input" [value]="student()" [disabled]="!!date()" (change)="selectStudent($any($event.target).value)">
+                <option value="">{{personal ? 'Elegí un alumno' : 'Vista del curso'}}</option>
+                @for (person of view.students; track person.id) { <option [value]="person.id">{{person.name}}</option> }
+              </select>
+            </label>
+          }
+        </div>
+        @if (room()) {
+          <div class="month-toolbar">
+            <button type="button" class="btn-secondary" [disabled]="!!date() || monthDate().slice(5, 7) === '01'"
+                    (click)="moveMonth(-1)" aria-label="Mes anterior">‹</button>
+            <h3>{{monthLabel}}</h3>
+            <button type="button" class="btn-secondary" [disabled]="!!date() || monthDate().slice(5, 7) === '12'"
+                    (click)="moveMonth(1)" aria-label="Mes siguiente">›</button>
+          </div>
+          @if (loadingMonth()) { <p role="status">Cargando asistencia…</p> }
+          @if (month(); as view) {
+            @if (student()) {
+              <div class="summary">
+                <div><span>Faltas acumuladas</span><strong>{{format(view.totalUnits)}}</strong></div>
+                <div><span>Límite del ciclo</span><strong>{{view.policy.limitUnits === null ? 'Sin configurar' : format(view.policy.limitUnits)}}</strong></div>
+                <div><span>Justificadas</span><strong>{{format(view.excusedUnits)}}</strong></div>
+                @if (view.policy.limitUnits !== null) {
+                  <p [class.warning]="view.totalUnits >= view.policy.limitUnits">
+                    @if (view.totalUnits > view.policy.limitUnits) { Límite superado por {{format(view.totalUnits - view.policy.limitUnits)}} }
+                    @else if (view.totalUnits === view.policy.limitUnits) { Alcanzó el límite }
+                    @else { Le quedan {{format(view.policy.limitUnits - view.totalUnits)}} faltas }
+                  </p>
+                }
+              </div>
+            } @else if (canWrite) {
+              <p class="eco-muted">Elegí un día habilitado para pasar lista o corregirla.</p>
+            }
+            <div class="days">
+              @for (heading of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']; track heading) {
+                <span class="weekday">{{heading}}</span>
+              }
+              @for (cell of calendar(); track $index) {
+                @if (cell) {
+                  <button class="day" type="button" [disabled]="!canWrite || !!date() || cell.closed || cell.future"
+                          [class.saved-day]="cell.saved && !student()" [class.absent]="!!cell.mark?.units"
+                          [class.closed]="cell.closed" [class.selected]="date() === cell.date"
+                          [attr.aria-label]="cell.date" (click)="openDay(cell.date)">
+                    <strong>{{cell.day}}</strong>
+                    @if (cell.mark; as mark) {
+                      <span>{{mark.units === 0 ? 'Presente' : mark.units === 1 ? '½ falta' : '1 falta'}}{{mark.excused ? ' · J' : ''}}</span>
+                    } @else if (cell.closed) { <span>Sin clases</span> }
+                    @else if (cell.future) { <span>Próximo</span> }
+                    @else if (cell.saved && !student()) { <span>Registrada</span> }
+                    @else { <span>Sin registrar</span> }
+                  </button>
+                } @else { <span></span> }
+              }
+            </div>
+            @if (student()) { <p class="eco-muted">J indica falta justificada.</p> }
+            @else if (view.students.length && !date()) {
+              <div class="course-totals">
+                <h3>Acumulado del curso</h3>
+                <p class="eco-muted">Límite del ciclo · {{view.policy.limitUnits === null ? 'Sin configurar' : format(view.policy.limitUnits)}}</p>
+                @for (person of view.students; track person.id) {
+                  @let total = view.totals[person.id] ?? 0;
+                  <button type="button" class="total-row" (click)="selectStudent(person.id)">
+                    <span>{{person.name}}</span>
+                    <strong [class.warning]="view.policy.limitUnits !== null && total >= view.policy.limitUnits">{{format(total)}} faltas</strong>
+                  </button>
+                }
+              </div>
+            }
+          }
+        }
+      </section>
+    }
+  } @else if (!error()) {
+    <p role="status">Cargando cursos…</p>
+  }
+  @if (date()) {
+    <section class="eco-card sheet roll-call" aria-label="Pasar lista" tabindex="-1">
+      <header class="attendance-header">
+        <h3>Pasar lista · {{(date() + 'T12:00:00Z') | date:'dd/MM/yyyy':'UTC'}}</h3>
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="closeDay()">Cerrar lista</button>
+      </header>
+      @if (!rows().length) {
+        <p>{{busy() ? 'Cargando alumnos…' : 'Este curso no tiene alumnos para registrar en esa fecha.'}}</p>
+      } @else {
+        <button type="button" class="btn-secondary present-all" [disabled]="busy()" (click)="markPresent()">Marcar presentes los pendientes</button>
+        @for (row of rows(); track row.student.id) {
+          <div class="student-row" [formGroup]="row.form">
+            <strong>{{row.student.name}}</strong>
+            <div class="actions" role="group" [attr.aria-label]="'Asistencia de ' + row.student.name">
+              @for (label of ['Presente', '½ falta', '1 falta']; track label; let units = $index) {
+                <button type="button" class="choice" [attr.aria-pressed]="row.form.controls.units.value === units"
+                        [attr.data-units]="units" [disabled]="busy()" (click)="mark(row, units)">{{label}}</button>
+              }
+            </div>
+            @if (row.form.controls.units.value) {
+              <label><input type="checkbox" formControlName="excused"> Justificada</label>
+            }
+          </div>
+        }
+        <div class="save-list">
+          <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveDay()">Guardar asistencia</button>
+        </div>
+      }
+    </section>
+  }
+</main>

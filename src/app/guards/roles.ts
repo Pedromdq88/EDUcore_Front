@@ -1,5 +1,5 @@
-export type Role = 'DIRECTOR' | 'ADMINISTRATIVE' | 'PRECEPTOR' | 'TEACHER' | 'TUTOR';
-export type Capability = 'dashboard' | 'school' | 'school-edit' | 'students' | 'students-edit' | 'staff' | 'staff-edit' | 'tutors' | 'tutors-edit' | 'rooms' | 'subjects' | 'calendar' | 'fees' | 'announcements' | 'spreadsheet' | 'medical' | 'pickups' | 'restrictions' | 'my-students' | 'my-profile';
+export type Role = 'DIRECTOR' | 'ADMINISTRATIVE' | 'PRECEPTOR' | 'TEACHER' | 'TUTOR' | 'STUDENT';
+export type Capability = 'dashboard' | 'school' | 'school-edit' | 'students' | 'students-edit' | 'staff' | 'staff-edit' | 'tutors' | 'tutors-edit' | 'rooms' | 'subjects' | 'classroom-spaces' | 'calendar' | 'attendance' | 'gradebook' | 'fees' | 'announcements' | 'spreadsheet' | 'medical' | 'pickups' | 'restrictions' | 'my-students' | 'my-profile';
 export const CAPABILITY_ROLES: Record<Capability, readonly Role[]> = {
   dashboard: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR'],
   school: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR'],
@@ -12,7 +12,10 @@ export const CAPABILITY_ROLES: Record<Capability, readonly Role[]> = {
   'tutors-edit': ['DIRECTOR', 'ADMINISTRATIVE'],
   rooms: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER'],
   subjects: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER'],
-  calendar: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR'],
+  'classroom-spaces': ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR', 'STUDENT'],
+  calendar: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR', 'STUDENT'],
+  attendance: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR', 'STUDENT'],
+  gradebook: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR', 'STUDENT'],
   fees: ['DIRECTOR', 'ADMINISTRATIVE', 'TUTOR'],
   announcements: ['DIRECTOR', 'ADMINISTRATIVE', 'PRECEPTOR', 'TEACHER', 'TUTOR'],
   spreadsheet: ['DIRECTOR', 'ADMINISTRATIVE'],
@@ -27,6 +30,7 @@ export function can(role: string | null | undefined, capability: Capability): bo
 }
 export function landingFor(role: string): string {
   switch (role) {
+    case 'STUDENT': return '/classroom-spaces';
     case 'TUTOR': return '/my-students';
     case 'PRECEPTOR': return '/dashboard';
     case 'TEACHER': return '/students';

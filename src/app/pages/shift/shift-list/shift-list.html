@@ -13,7 +13,7 @@
     <div class="eco-toolbar">
       <button class="btn-primary" type="button" (click)="openRoom()">+ Configurar aula</button>
       @if(classrooms().length===0){
-        <button type="button" class="btn-secondary" [disabled]="busy" (click)="createDefaults()">Cargar Maternal, 1ª, 2ª y 3ª sección</button>
+        <button type="button" class="btn-secondary" [disabled]="busy" (click)="createDefaults()">{{currentLevel.defaultClassroomsLabel}}</button>
       }
     </div>
   }

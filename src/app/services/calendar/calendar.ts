@@ -18,6 +18,11 @@ export class CalendarService {
       headers: getMultiTenantHeaders()
     });
   }
+  updateEvent(id: string, payload: any): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${encodeURIComponent(id)}`, payload, {
+      headers: getMultiTenantHeaders()
+    });
+  }
   deleteEvent(id: string): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`, {
       headers: getMultiTenantHeaders()

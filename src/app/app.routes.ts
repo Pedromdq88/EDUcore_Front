@@ -22,7 +22,6 @@ import { PasswordRecovery } from './pages/password-recovery/password-recovery';
 import { Subjects } from './pages/subjects/subjects';
 import { Announcements } from './pages/announcements/announcements';
 import { Spreadsheet } from './pages/spreadsheet/spreadsheet';
-import { Calendar } from './pages/calendar/calendar';
 import { StudentRecords } from './pages/student-records/student-records';
 import { TutorHome } from './pages/tutor-home/tutor-home';
 import { TutorStudentDetail } from './pages/tutor-home/tutor-student-detail';
@@ -30,6 +29,18 @@ import { TutorStudentMedical } from './pages/tutor-home/tutor-student-medical';
 import { ForcedPassword } from './pages/forced-password/forced-password';
 import { MyStaff } from './pages/my-staff/my-staff';
 export const routes: Routes = [
+  {
+    path: 'my-students/:id/account',
+    loadComponent: () => import('./campus/student-account').then(module => module.StudentAccount),
+    canActivate: [authGuard],
+    data: { roles: ['TUTOR'], classroomForum: true }
+  },
+  {
+    path: 'student-account',
+    loadComponent: () => import('./campus/student-account').then(module => module.StudentAccount),
+    canActivate: [authGuard],
+    data: { roles: ['STUDENT'], classroomForum: true }
+  },
   {
     path: 'login',
     component: Login
@@ -233,6 +244,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'classroom-spaces',
+    loadComponent: () => import('./campus/classroom-forum').then(module => module.ClassroomForum),
+    canActivate: [authGuard],
+    data: { roles: CAPABILITY_ROLES['classroom-spaces'], classroomForum: true }
+  },
+  {
     path: 'subjects',
     data: {
       roles: CAPABILITY_ROLES['subjects']
@@ -257,11 +274,23 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'gradebook',
+    data: { roles: CAPABILITY_ROLES.gradebook, classroomForum: true },
+    loadComponent: () => import('./pages/gradebook/gradebook').then(module => module.Gradebook),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'attendance',
+    data: { roles: CAPABILITY_ROLES.attendance, classroomForum: true },
+    loadComponent: () => import('./pages/attendance/attendance').then(module => module.Attendance),
+    canActivate: [authGuard]
+  },
+  {
     path: 'calendar',
     data: {
       roles: CAPABILITY_ROLES['calendar']
     },
-    component: Calendar,
+    loadComponent: () => import('./pages/calendar/calendar').then(module => module.Calendar),
     canActivate: [authGuard]
   },
   {

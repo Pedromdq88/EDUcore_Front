@@ -7,15 +7,26 @@ import { Component, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { CalendarService } from '../../services/calendar/calendar';
 import { ShiftService } from '../../services/shift/shift';
+import { HttpClient } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { getMultiTenantHeaders } from '../../services/tenant/tenant';
+import { hasClassroomForum } from '../../education-level';
+import { schoolDate } from '../../utils/school-date';
+import { apiErrorMessage } from '../../utils/forms/api-error';
 interface RoomSchedule {
   id: string;
   classroomId: string;
   subject: string;
+  subjectId?: string;
   teacherName: string;
+  teacherId?: string;
   dayOfWeek: number;
   startTime: string;
   endTime: string;
 }
+interface LessonOption { subjectId: string; subject: string; teacherId: string; teacherName: string; }
+interface LessonException { scheduleId: string; date: string; startTime: string | null; endTime: string | null; }
+interface Deadline { id: string; roomId: string; subject: string; title: string; date: string; }
 interface SchoolEvent {
   id: string;
   date: string;
@@ -26,18 +37,37 @@ interface SchoolEvent {
 @Component({
   selector: 'app-calendar',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './calendar.html',
   styleUrl: './calendar.css'
 })
 export class Calendar implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);
   private readonly dialogs = inject(UiDialogService);
+  private readonly http = inject(HttpClient);
   readonly canDiscardForm = canDiscardForm;
   section: 'school' | 'rooms' = 'school';
-  roomView: 'week' | 'month' = 'week';
+  roomView: 'week' | 'month' = 'month';
   monthOffset = 0;
+  weekOffset = 0;
+  readonly today = schoolDate();
+  readonly campus = hasClassroomForum(sessionStorage.getItem('current_institution_level'));
+  readonly exceptions = signal<LessonException[]>([]);
+  readonly deadlines = signal<Deadline[]>([]);
+  readonly lessonOptions = signal<LessonOption[]>([]);
+  readonly lessonChoice = new FormControl('', { nonNullable: true, validators: [Validators.required] });
+  readonly shiftFilter = new FormControl('', { nonNullable: true });
+  selectingLesson = false;
+  pointChange: { item: RoomSchedule; date: string } | null = null;
+  readonly pointForm = new FormGroup({
+    mode: new FormControl('MOVE', { nonNullable: true, validators: [Validators.required] }),
+    startTime: new FormControl('', { nonNullable: true, validators: [timeOfDay] }),
+    endTime: new FormControl('', { nonNullable: true, validators: [timeOfDay] })
+  });
+  private optionsRequest = 0;
+  private existingLesson: RoomSchedule | null = null;
   newEvent = false;
+  editingEventId = '';
   selectedEvent: SchoolEvent | null = null;
   newSchedule = false;
   editingScheduleId = '';
@@ -152,8 +182,7 @@ export class Calendar implements OnInit {
   openNewEvent(): void {
     if (!this.canEdit)
       return;
-    this.error = '';
-    this.newEvent = true;
+    this.openEventOn(this.today);
   }
   get canEdit(): boolean {
     return ['DIRECTOR', 'ADMINISTRATIVE'].includes(sessionStorage.getItem('current_user_role') || '');
@@ -161,9 +190,12 @@ export class Calendar implements OnInit {
   get isTutor(): boolean {
     return sessionStorage.getItem('current_user_role') === 'TUTOR';
   }
+  get isStudent(): boolean {
+    return sessionStorage.getItem('current_user_role') === 'STUDENT';
+  }
   get monthDate(): Date {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth() + this.monthOffset, 1);
+    const [year, month] = this.today.split('-').map(Number);
+    return new Date(year, month - 1 + this.monthOffset, 1);
   }
   get monthLabel(): string {
     return this.monthDate.toLocaleDateString('es-AR', {
@@ -172,23 +204,66 @@ export class Calendar implements OnInit {
     });
   }
   get filteredSchedules(): RoomSchedule[] {
-    return this.schedules().filter(x => x.dayOfWeek >= 1 && x.dayOfWeek <= 5 && (!this.roomFilter.value || x.classroomId === this.roomFilter.value)).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    return this.schedules().filter(x => (!this.roomFilter.value || x.classroomId === this.roomFilter.value)
+      && this.visibleRoom(x.classroomId)).sort((a, b) => a.startTime.localeCompare(b.startTime));
   }
-  get roomWeek(): {
-    day: string;
-    entries: RoomSchedule[];
-  }[] {
-    return this.roomDays.map((day, i) => ({
-      day,
-      entries: this.filteredSchedules.filter(s => s.dayOfWeek === i + 1)
-    }));
+
+  get visibleRooms(): any[] {
+    return this.rooms().filter(room => this.visibleRoom(room.id));
+  }
+
+  get roomWeek() {
+    const current = new Date(this.today + 'T12:00:00Z');
+    current.setUTCDate(current.getUTCDate() - ((current.getUTCDay() + 6) % 7) + this.weekOffset * 7);
+    return this.roomDays.map((day, i) => {
+      const value = new Date(current);
+      value.setUTCDate(value.getUTCDate() + i);
+      const date = value.toISOString().slice(0, 10);
+      const events = this.events().filter(e => e.date === date);
+      const closed = this.closed(events);
+      return { day, date, events, closed, deadlines: this.deadlinesOn(date),
+        entries: closed ? [] : this.onDate(date, i + 1) };
+    });
+  }
+
+  get weekLabel(): string {
+    const week = this.roomWeek;
+    return this.shortDate(week[0].date) + ' – ' + this.shortDate(week[4].date);
+  }
+
+  shortDate(date: string): string { return date.slice(8, 10) + '/' + date.slice(5, 7); }
+
+  private visibleRoom(id: string): boolean {
+    const shift = this.rooms().find(r => r.id === id)?.shift;
+    return !this.shiftFilter.value || shift === this.shiftFilter.value || shift === 'AMBOS';
+  }
+
+  changeShift(): void {
+    if (!this.visibleRoom(this.roomFilter.value)) this.roomFilter.setValue('');
+  }
+
+  deadlinesOn(date: string): Deadline[] {
+    return this.deadlines().filter(e => e.date === date && this.visibleRoom(e.roomId)
+      && (!this.roomFilter.value || e.roomId === this.roomFilter.value));
+  }
+
+  private closed(events: SchoolEvent[]): boolean {
+    return events.some(e => e.section === 'GENERAL' && ['FERIADO', 'SIN_CLASES'].includes(e.category));
+  }
+
+  private onDate(date: string, weekday: number) {
+    return this.filteredSchedules.filter(s => s.dayOfWeek === weekday).map(item => {
+      const change = this.exceptions().find(ex => ex.scheduleId === item.id && ex.date === date);
+      return { ...item, startTime: change?.startTime ?? item.startTime, endTime: change?.endTime ?? item.endTime,
+        changed: !!change, cancelled: !!change && !change.startTime };
+    }).sort((a,b) => a.startTime.localeCompare(b.startTime));
   }
   get monthCells(): {
     date: string;
     day: number;
     inMonth: boolean;
     events: SchoolEvent[];
-    entries: RoomSchedule[];
+    entries: ReturnType<Calendar['onDate']>;
   }[] {
     const first = this.monthDate;
     const padding = (first.getDay() + 6) % 7;
@@ -208,7 +283,7 @@ export class Calendar implements OnInit {
         day: d.getDate(),
         inMonth: d.getMonth() === first.getMonth(),
         events: this.events().filter(e => e.date === date),
-        entries: this.filteredSchedules.filter(e => dayOfWeek <= 5 && e.dayOfWeek === dayOfWeek)
+        entries: this.closed(this.events().filter(e => e.date === date)) ? [] : this.onDate(date, dayOfWeek)
       });
     }
     return this.section === 'rooms' ? cells.filter(cell => {
@@ -238,6 +313,12 @@ export class Calendar implements OnInit {
       },
       error: () => this.error = 'No se pudieron cargar los horarios.'
     });
+    this.http.get<LessonException[]>('/api/v1/class-schedules/exceptions', { headers: getMultiTenantHeaders() })
+      .subscribe({ next: data => this.exceptions.set(data), error: e => this.error = apiErrorMessage(e, 'No se pudieron cargar los cambios puntuales') });
+    if (this.campus) {
+      this.http.get<Deadline[]>('/api/v1/calendar/deadlines', { headers: getMultiTenantHeaders() })
+        .subscribe({ next: data => this.deadlines.set(data), error: e => this.error = apiErrorMessage(e, 'No se pudieron cargar las entregas') });
+    }
   }
   saveEvent(): void {
     this.eventForm.markAllAsTouched();
@@ -250,12 +331,15 @@ export class Calendar implements OnInit {
     if (!this.canEdit)
       return;
     this.busy = true;
-    this.calendar.createEvent({
+    const payload = {
       title: this.eventTitle.value.trim(),
       date: this.eventDate.value,
       category: this.eventCategory.value,
       section: this.eventSection.value
-    }).subscribe({
+    };
+    const request = this.editingEventId ? this.calendar.updateEvent(this.editingEventId, payload)
+      : this.calendar.createEvent(payload);
+    request.subscribe({
       next: () => {
         this.busy = false;
         this.newEvent = false;
@@ -272,11 +356,16 @@ export class Calendar implements OnInit {
     if (!this.canEdit)
       return;
     this.error = '';
-    this.eventDate.setValue(date);
-    this.eventTitle.setValue('');
-    this.eventCategory.setValue('GENERAL');
-    this.eventSection.setValue('GENERAL');
+    this.editingEventId = '';
+    this.eventForm.reset({ eventDate: date, eventTitle: '', eventCategory: 'GENERAL', eventSection: 'GENERAL' });
     this.newEvent = true;
+  }
+  editEvent(event: SchoolEvent): void {
+    if (!this.canEdit) return;
+    this.openEventOn(event.date);
+    this.editingEventId = event.id;
+    this.eventForm.reset({ eventDate: event.date, eventTitle: event.title, eventCategory: event.category, eventSection: event.section });
+    this.selectedEvent = null;
   }
   viewEvent(event: SchoolEvent): void {
     this.selectedEvent = event;
@@ -293,12 +382,57 @@ export class Calendar implements OnInit {
     this.error = '';
     this.newSchedule = true;
     this.editingScheduleId = record?.id || '';
-    this.classroomId.setValue(record?.classroomId || this.rooms()[0]?.id || '');
+    this.existingLesson = record ?? null;
+    this.classroomId.setValue(record?.classroomId || this.roomFilter.value || this.rooms()[0]?.id || '');
     this.subject.setValue(record?.subject || '');
     this.teacherName.setValue(record?.teacherName || '');
     this.dayOfWeek.setValue(record?.dayOfWeek || 1);
     this.startTime.setValue(record?.startTime?.slice(0, 5) || '08:00');
     this.endTime.setValue(record?.endTime?.slice(0, 5) || '09:00');
+    this.loadOptions();
+  }
+
+  get keepLegacy(): boolean {
+    return !!this.existingLesson && !this.existingLesson.subjectId &&
+      this.existingLesson.classroomId === this.classroomId.value;
+  }
+
+  get legacyLabel(): string {
+    return this.existingLesson ? this.existingLesson.subject + ' · ' + this.existingLesson.teacherName : '';
+  }
+
+  loadOptions(): void {
+    const request = ++this.optionsRequest;
+    this.lessonChoice.reset();
+    this.lessonOptions.set([]);
+    if (!this.campus || !this.classroomId.value) return;
+    this.selectingLesson = true;
+    this.http.get<LessonOption[]>('/api/v1/class-schedules/options', { headers: getMultiTenantHeaders(),
+      params: { classroomId: this.classroomId.value } }).subscribe({
+      next: options => {
+        if (request !== this.optionsRequest) return;
+        this.selectingLesson = false;
+        this.lessonOptions.set(options);
+        const current = this.existingLesson;
+        if (current?.subjectId && options.some(o => o.subjectId === current.subjectId && o.teacherId === current.teacherId)) {
+          this.lessonChoice.setValue(current.subjectId + '/' + current.teacherId);
+        } else if (this.keepLegacy) {
+          this.lessonChoice.setValue('legacy');
+        }
+        this.setLesson();
+      },
+      error: e => {
+        if (request !== this.optionsRequest) return;
+        this.selectingLesson = false;
+        this.error = apiErrorMessage(e, 'No se pudieron cargar las materias asignadas');
+      }
+    });
+  }
+
+  setLesson(): void {
+    const option = this.lessonOptions().find(o => o.subjectId + '/' + o.teacherId === this.lessonChoice.value);
+    this.subject.setValue(option?.subject ?? (this.keepLegacy && this.lessonChoice.value === 'legacy' ? this.existingLesson?.subject : '') ?? '');
+    this.teacherName.setValue(option?.teacherName ?? (this.keepLegacy && this.lessonChoice.value === 'legacy' ? this.existingLesson?.teacherName : '') ?? '');
   }
   saveSchedule(): void {
     if (!this.schedulesReady) {
@@ -306,6 +440,11 @@ export class Calendar implements OnInit {
       return;
     }
     this.scheduleForm.markAllAsTouched();
+    this.lessonChoice.markAsTouched();
+    if (this.campus && (this.selectingLesson || this.lessonChoice.invalid)) {
+      this.error = 'Elegí la materia y el docente asignado.';
+      return;
+    }
     if (this.scheduleForm.invalid) {
       this.error = "Corregí los campos marcados.";
       return;
@@ -320,6 +459,8 @@ export class Calendar implements OnInit {
       classroomId: this.classroomId.value,
       subject: this.subject.value.trim(),
       teacherName: this.teacherName.value.trim(),
+      subjectId: this.lessonChoice.value.includes('/') ? this.lessonChoice.value.split('/')[0] : null,
+      teacherId: this.lessonChoice.value.includes('/') ? this.lessonChoice.value.split('/')[1] : null,
       dayOfWeek: Number(this.dayOfWeek.value),
       startTime: this.startTime.value,
       endTime: this.endTime.value
@@ -334,6 +475,32 @@ export class Calendar implements OnInit {
         this.busy = false;
         this.error = err.status === 409 ? 'Superposición: el aula o docente ya tiene un horario en ese momento.' : 'No se pudo guardar el horario.';
       }
+    });
+  }
+
+  editOne(item: RoomSchedule, date: string): void {
+    this.error = '';
+    this.pointChange = { item, date };
+    this.pointForm.reset({ mode: 'MOVE', startTime: item.startTime.slice(0, 5), endTime: item.endTime.slice(0, 5) });
+  }
+
+  saveOne(): void {
+    const change = this.pointChange;
+    if (!change || this.busy) return;
+    const { mode, startTime, endTime } = this.pointForm.getRawValue();
+    if (mode === 'MOVE' && (this.pointForm.invalid || !startTime || !endTime || startTime >= endTime)) {
+      this.error = 'Ingresá una franja con hora de inicio anterior a la hora de fin.';
+      return;
+    }
+    const target = '/api/v1/class-schedules/' + encodeURIComponent(change.item.id) + '/exceptions/' + change.date;
+    const options = { headers: getMultiTenantHeaders() };
+    this.busy = true;
+    this.error = '';
+    const request = mode === 'RESTORE' ? this.http.delete(target, options)
+      : this.http.put(target, mode === 'CANCEL' ? { startTime: null, endTime: null } : { startTime, endTime }, options);
+    request.subscribe({
+      next: () => { this.busy = false; this.pointChange = null; this.loadAll(); },
+      error: e => { this.busy = false; this.error = apiErrorMessage(e, 'No se pudo cambiar la clase'); }
     });
   }
   async removeSchedule(id: string): Promise<void> {

@@ -5,6 +5,11 @@
   id="appSidebar">
   <nav class="sidebar-nav" aria-label="Navegación de EduCore">
     <p class="nav-label">MI ESPACIO</p>
+    @if(isStudent){
+      <a class="nav-item" routerLink="/student-account" routerLinkActive="active-link" (click)="navigate.emit()">
+        <span class="material-icons-outlined" aria-hidden="true">account_circle</span> Mi cuenta
+      </a>
+    }
     @if(can('my-profile')){
       <a
         class="nav-item"
@@ -45,6 +50,11 @@
         <span class="nav-text">Datos de la escuela</span>
       </a>
     }
+    @if(can('classroom-spaces')){
+      <a class="nav-item" routerLink="/classroom-spaces" routerLinkActive="active-link" (click)="navigate.emit()">
+        <span class="material-icons-outlined" aria-hidden="true">forum</span> Espacios de aula
+      </a>
+    }
     @if(can('announcements')){
       <a
         class="nav-item"
@@ -53,6 +63,16 @@
         (click)="navigate.emit()">
         <span class="material-icons-outlined">campaign</span>
         <span class="nav-text">Avisos y comunicados</span>
+      </a>
+    }
+    @if(can('gradebook')){
+      <a class="nav-item" routerLink="/gradebook" routerLinkActive="active-link" (click)="navigate.emit()">
+        <span class="material-icons-outlined" aria-hidden="true">grading</span><span>Notas y boletín</span>
+      </a>
+    }
+    @if(can('attendance')){
+      <a class="nav-item" routerLink="/attendance" routerLinkActive="active-link" (click)="navigate.emit()">
+        <span class="material-icons-outlined" aria-hidden="true">fact_check</span><span>Asistencia</span>
       </a>
     }
     @if(can('calendar')){

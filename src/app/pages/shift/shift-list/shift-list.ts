@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { ShiftService } from '../../../services/shift/shift';
 import { StudentService } from '../../../services/student/student';
 import { apiErrorMessage } from '../../../utils/forms/api-error';
+import { schoolLevel } from '../../../education-level';
 @Component({
   selector: 'app-shift-list',
   standalone: true,
@@ -18,6 +19,7 @@ import { apiErrorMessage } from '../../../utils/forms/api-error';
   styleUrl: './shift-list.css'
 })
 export class ShiftList implements OnInit {
+  readonly currentLevel = schoolLevel(sessionStorage.getItem('current_institution_level'));
   private readonly formCdr = inject(ChangeDetectorRef);
   private readonly dialogs = inject(UiDialogService);
   private readonly injector = inject(Injector);
@@ -59,7 +61,7 @@ export class ShiftList implements OnInit {
         Validators.maxLength(255)
       ]
     });
-    this.minimumAge = new FormControl<number>(3, {
+    this.minimumAge = new FormControl<number>(this.currentLevel.initialAge, {
       nonNullable: true,
       validators: [integer, Validators.required, Validators.min(0), Validators.max(25)]
     });
@@ -91,7 +93,7 @@ export class ShiftList implements OnInit {
       },
       error: e => {
         this.busy = false;
-        this.error = e?.error?.message || 'No se pudieron cargar las secciones iniciales.';
+        this.error = e?.error?.message || 'No se pudieron cargar las aulas predeterminadas.';
       }
     });
   }
@@ -108,7 +110,7 @@ export class ShiftList implements OnInit {
       shift: room.shift
     } : {
       name: '',
-      minimumAge: 3,
+      minimumAge: this.currentLevel.initialAge,
       shift: 'MANANA'
     });
     afterNextRender(() => this.roomNameInput()?.nativeElement.focus(), { injector: this.injector });

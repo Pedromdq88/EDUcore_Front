@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { getMultiTenantHeaders } from '../../services/tenant/tenant';
 import { switchMap } from 'rxjs';
+import { hasClassroomForum } from '../../education-level';
 interface TutorProfile {
   id: string;
   firstName: string;
@@ -25,6 +26,7 @@ interface LinkedStudent {
   styleUrl: './tutor-home.css'
 })
 export class TutorHome implements OnInit {
+  readonly studentAccountsEnabled = hasClassroomForum(sessionStorage.getItem('current_institution_level'));
   students = signal<LinkedStudent[]>([]);
   error = '';
   loading = true;

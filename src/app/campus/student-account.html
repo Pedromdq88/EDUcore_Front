@@ -1,0 +1,65 @@
+<section class="view-wrapper">
+  <div class="eco-card">
+    @if (studentId) {
+      <a routerLink="/my-students" class="btn-secondary">Volver a Mis estudiantes</a>
+      <h2 class="view-title">Cuenta del alumno</h2>
+      @if (linked(); as student) {
+        <h3>{{student.name}}</h3>
+        <p>{{student.activated ? 'Cuenta activada' : 'Cuenta pendiente de activación'}}</p>
+        @if (!student.canManage) {
+          <p>El tutor principal gestiona la activación y la recuperación.</p>
+        } @else if (!student.eligible) {
+          <p>La cuenta requiere una matrícula activa y un DNI válido y único.</p>
+        } @else {
+          <button class="btn-secondary" type="button" (click)="sendTutorCode()" [disabled]="busy()">
+            Enviar código al correo del tutor
+          </button>
+          @if (codeSent()) {
+            <form [formGroup]="tutorForm" (ngSubmit)="setPassword()" novalidate>
+              <label class="form-label">Código de verificación
+                <input class="form-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="code">
+              </label>
+              <label class="form-label">Contraseña elegida por el alumno
+                <input class="form-input" type="password" autocomplete="new-password" maxlength="72" formControlName="password">
+              </label>
+              @if (tutorForm.invalid && tutorForm.touched) {
+                <p class="eco-field-error">Ingresá el código de seis dígitos y una contraseña de al menos 12 caracteres.</p>
+              }
+              <button class="btn-primary" type="submit" [disabled]="busy()">{{student.activated ? 'Actualizar contraseña' : 'Activar cuenta'}}</button>
+            </form>
+          }
+        }
+      }
+    } @else {
+      <h2 class="view-title">Mi cuenta</h2>
+      <p>Tu correo personal es opcional. Ingresás con DNI y tu tutor principal puede ayudarte a recuperar el acceso.</p>
+      @if (email()) {
+        <p><strong>Correo verificado</strong> {{email()}}</p>
+      }
+      <form [formGroup]="emailForm" (ngSubmit)="confirmEmail()" novalidate>
+        <label class="form-label">Correo personal
+          <input class="form-input" type="email" maxlength="150" autocomplete="email" formControlName="email">
+        </label>
+        <button class="btn-secondary" type="button" (click)="sendPersonalCode()" [disabled]="busy()">Enviar código</button>
+        @if (codeSent()) {
+          <label class="form-label">Código de verificación
+            <input class="form-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="code">
+          </label>
+          <button class="btn-primary" type="submit" [disabled]="busy()">Verificar y guardar</button>
+        }
+        @if (emailForm.controls.email.invalid && emailForm.controls.email.touched) {
+          <p class="eco-field-error">Ingresá un correo válido.</p>
+        }
+        @if (codeSent() && emailForm.controls.code.invalid && emailForm.controls.code.touched) {
+          <p class="eco-field-error">Ingresá el código de seis dígitos.</p>
+        }
+      </form>
+    }
+    @if (error()) {
+      <p class="eco-error" role="alert">{{error()}}</p>
+    }
+    @if (message()) {
+      <p class="eco-success" role="status">{{message()}}</p>
+    }
+  </div>
+</section>

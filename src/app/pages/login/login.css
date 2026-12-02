@@ -9,3 +9,12 @@
 @media(max-width:520px){.login-card{padding:28px 23px;}.login-help{line-height:1.5;}}
 
 .forgot-link{background:transparent;border:0;display:block;margin:14px auto 0;color:#047857;font-size:12px;font-weight:700;text-decoration:underline}.recovery-box{padding:15px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:11px;margin-top:13px;display:flex;flex-direction:column;gap:11px}.recovery-box p{font-size:12px;color:#475569;margin:0;line-height:1.6}.recovery-box h3{font-size:14px;margin:0;color:#065f46}.recovery-message{font-size:12px!important;color:#047857!important}
+
+.login-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:13px}
+.login-actions .forgot-link{margin:0;text-underline-offset:3px}
+.login-mode{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:7px 12px;min-height:36px;border:1px solid #cde8df;border-radius:999px;background:#f0faf6;color:#065f46;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.login-mode .material-icons-outlined{font-size:17px}
+.login-mode:hover:not(:disabled){background:#e0f4eb;border-color:#9bcfbb}
+.login-mode:focus-visible{outline:2px solid #047857;outline-offset:3px}
+.login-mode:disabled{opacity:.6;cursor:default}
+.login-note{margin:14px 0 0;color:#475569;font-size:12px;line-height:1.5}

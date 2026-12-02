@@ -1,0 +1,35 @@
+.attendance{display:grid;gap:1rem;color:#193242}
+.attendance-header,.actions,.filters,.month-toolbar{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.attendance-header,.month-toolbar{justify-content:space-between}
+.attendance-header p,.sheet p,.sheet h3{margin:0}
+.sheet,.rules{display:grid;gap:1rem;padding:clamp(.75rem,2vw,1.4rem)}
+.filters{align-items:end}
+.filters label{flex:1;min-width:min(12rem,100%);margin:0}
+.month-toolbar h3{text-transform:capitalize}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}
+.weekday{text-align:center;color:#536775;font-weight:700;font-size:.78rem}
+.day{min-width:0;min-height:4.1rem;display:grid;align-content:start;gap:.35rem;text-align:left;
+  background:#f5f8fa;border:1px solid #dae5ec;border-radius:.5rem;color:#193242;padding:.4rem;overflow-wrap:anywhere}
+.day:not(:disabled):hover,.day.selected{outline:2px solid #127a65;outline-offset:-2px;cursor:pointer}
+.day:disabled{opacity:1}
+.day span{font-size:clamp(.62rem,1.3vw,.78rem)}
+.day.closed{background:#fafafa;color:#526270}
+.saved-day,.saved{background:#e2f4eb;color:#125641}
+.day.absent,.warning{background:#fff0dd;color:#824309}
+.summary{display:flex;gap:.65rem;flex-wrap:wrap}
+.summary div,.summary p,.saved{border-radius:.5rem;padding:.55rem .75rem;background:#edf5f5}
+.summary div{display:grid;gap:.2rem}
+.summary span{font-size:.78rem}
+.summary p.warning{background:#fff0dd}
+.student-row{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,1.4fr) auto;align-items:center;gap:.55rem;padding:.6rem 0;border-bottom:1px solid #dde7ed}
+.choice{background:white;color:inherit;border:1px solid #cad9e2;border-radius:.45rem;padding:.45rem .65rem;cursor:pointer}
+.choice[aria-pressed=true]{background:#e1f5eb;border-color:#2b8465;color:#155b43}
+.choice[data-units="1"][aria-pressed=true],.choice[data-units="2"][aria-pressed=true]{background:#fff1dd;border-color:#b27522;color:#704405}
+.save-list{display:flex;justify-content:flex-end}
+.present-all{justify-self:start}
+.course-totals{display:grid;gap:.45rem}
+.total-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;text-align:left;
+  background:white;border:1px solid #dae5ec;border-radius:.45rem;padding:.55rem;color:inherit;cursor:pointer}
+.total-row:hover{background:#f5f9fa}
+.total-row strong{padding:.15rem .3rem;border-radius:.25rem}
+@media(max-width:600px){.student-row{grid-template-columns:1fr}.day{padding:.22rem;min-height:3.5rem}.days{gap:.2rem}}

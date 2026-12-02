@@ -18,6 +18,11 @@ export class FeeService {
       headers: getMultiTenantHeaders()
     });
   }
+  savePayments(studentId: string, academicYear: number, changes: { monthNumber: number; paid: boolean }[]): Observable<any[]> {
+    return this.http.put<any[]>(`${this.apiUrl}/students/${encodeURIComponent(studentId)}/fees/payments`, changes, {
+      headers: getMultiTenantHeaders(), params: { academicYear }
+    });
+  }
   getInstitutionalEmails(): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/institutions/settings/emails`, {
       headers: getMultiTenantHeaders()

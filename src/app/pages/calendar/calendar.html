@@ -8,12 +8,15 @@
     <span class="badge-role">{{section==='school'?'Calendario escolar':'Calendario de aulas'}}</span>
   </div>
   <div class="calendar-tabs">
-    <button type="button" (click)="section='school'" [class.active]="section==='school'">
+    <button type="button" (click)="section='school'; roomView='month'" [class.active]="section==='school'">
       <span class="material-icons-outlined">event_note</span>Calendario escolar
     </button>
-    <button type="button" (click)="section='rooms'" [class.active]="section==='rooms'">
+    <button type="button" (click)="section='rooms'; roomView='week'" [class.active]="section==='rooms'">
       <span class="material-icons-outlined">meeting_room</span>Calendario de aulas
     </button>
+    @if(campus){
+      <a class="btn-secondary" routerLink="/attendance">Asistencia</a>
+    }
   </div>
   <div class="eco-card calendar-shell">
     <div class="calendar-toolbar">
@@ -22,19 +25,24 @@
         <p>{{section==='school'?'Reuniones, eventos, jornadas y fechas importantes':'Cronograma recurrente de materias y docentes'}}</p>
       </div>
       <div class="calendar-controls">
-        @if(section==='rooms'){
+        @if(section==='rooms'||roomView==='week'){
+          <select class="eco-select" [formControl]="shiftFilter" (change)="changeShift()" aria-label="Filtrar por turno">
+            <option value="">Todos los turnos</option>
+            <option value="MANANA">Mañana</option>
+            <option value="TARDE">Tarde</option>
+          </select>
           <select class="eco-select" [formControl]="roomFilter" aria-label="Filtrar por aula">
-            <option value="">{{isTutor ? 'Aulas de mis alumnos' : 'Todas las aulas'}}</option>
-            @for(room of rooms();track room.id){
+            <option value="">{{isTutor ? 'Aulas de mis alumnos' : isStudent ? 'Mi aula' : 'Todas las aulas'}}</option>
+            @for(room of visibleRooms;track room.id){
               <option [value]="room.id">{{room.name}}</option>
             }
           </select>
-          <div class="toggle-buttons">
+        }
+        <div class="toggle-buttons">
             <button type="button" (click)="roomView='week'" [class.active]="roomView==='week'">Semana</button>
             <button type="button" (click)="roomView='month'" [class.active]="roomView==='month'">Mes</button>
-          </div>
-        }
-        @if(section==='school'||roomView==='month'){
+        </div>
+        @if(roomView==='month'){
           <div class="month-nav">
             <button type="button" (click)="monthOffset=monthOffset-1" aria-label="Mes anterior">
               <span class="material-icons-outlined">chevron_left</span>
@@ -44,7 +52,14 @@
               <span class="material-icons-outlined">chevron_right</span>
             </button>
           </div>
+        } @else {
+          <div class="month-nav">
+            <button type="button" (click)="weekOffset=weekOffset-1" aria-label="Semana anterior">‹</button>
+            <strong>{{weekLabel}}</strong>
+            <button type="button" (click)="weekOffset=weekOffset+1" aria-label="Semana siguiente">›</button>
+          </div>
         }
+        <button type="button" class="btn-secondary" (click)="weekOffset=0; monthOffset=0">Hoy</button>
         @if(canEdit){
           <button type="button" class="btn-primary" (click)="section==='school' ? openNewEvent() : openSchedule()">
             <span class="material-icons-outlined">add</span>{{section==='school'?'Nuevo evento':'Nuevo horario'}}
@@ -55,20 +70,32 @@
     @if(error){
       <p class="eco-error">{{error}}</p>
     }
-    @if(section==='rooms'&&roomView==='week'){
+    @if(roomView==='week'){
       <div class="week-scroll">
         <div class="week-grid">
           @for(col of roomWeek;track col.day){
-            <div class="weekday">
-              <div class="weekday-title">{{col.day}}</div>
+            <div class="weekday" [class.today-column]="col.date === today">
+              <div class="weekday-title">{{col.day}} {{shortDate(col.date)}}</div>
+              @for(event of col.events;track event.id){
+                <button type="button" class="event-card dated-event" (click)="viewEvent(event)">{{event.title}}</button>
+              }
+              @for(task of col.deadlines; track task.id){
+                <div class="event-card deadline-event"><strong>Entrega</strong> {{task.title}} · {{task.subject}}</div>
+              }
               @for(item of col.entries;track item.id){
-                <div class="event-card room-card">
-                  <strong>{{item.startTime.slice(0,5)}}–{{item.endTime.slice(0,5)}}</strong>
-                  <span>{{item.subject}}</span>
+                <div class="event-card room-card" [class.cancelled-class]="item.cancelled">
+                  <strong>{{item.cancelled ? 'Suspendida' : item.startTime.slice(0,5)+'–'+item.endTime.slice(0,5)}}</strong>
+                  @if(item.changed && !item.cancelled){<small>Horario modificado</small>}
+                  @if(item.subjectId && campus){
+                    <a routerLink="/classroom-spaces" [queryParams]="{ classroomId: item.classroomId, subjectId: item.subjectId }">{{item.subject}}</a>
+                  } @else {<span>{{item.subject}}</span>}
                   <small>{{roomName(item.classroomId)}}</small>
                   <small>{{item.teacherName}}</small>
                   @if(canEdit){
                     <div class="event-actions">
+                      <button type="button" (click)="editOne(item, col.date)" title="Cambiar solo esta clase" aria-label="Cambiar solo esta clase">
+                        <span class="material-icons-outlined">event_repeat</span>
+                      </button>
                       <button type="button" (click)="openSchedule(item)" title="Editar horario">
                         <span class="material-icons-outlined">edit</span>
                       </button>
@@ -119,9 +146,12 @@
               @else {
                 @for(item of cell.entries;track item.id){
                   <div class="event-card room-event" [title]="item.teacherName+' · '+roomName(item.classroomId)">
-                    <strong>{{item.startTime.slice(0,5)}}</strong> {{item.subject}}
+                    <strong>{{item.cancelled ? 'Suspendida' : item.startTime.slice(0,5)}}</strong> {{item.subject}}
                   </div>
                 }
+              }
+              @for(task of deadlinesOn(cell.date);track task.id){
+                <div class="event-card deadline-event"><strong>Entrega</strong> {{task.title}} · {{task.subject}}</div>
               }
             </div>
           }
@@ -129,6 +159,32 @@
       </div>
     }
   </div>
+  @if(pointChange; as change){
+    <div class="eco-modal-shade">
+      <form class="eco-card eco-modal" [formGroup]="pointForm" (ngSubmit)="saveOne()">
+        <h3>Cambiar solo esta clase</h3>
+        <p>{{change.item.subject}} · {{shortDate(change.date)}}</p>
+        @if(error){<p class="eco-error" role="alert">{{error}}</p>}
+        <label class="form-label">Acción
+          <select class="form-input" formControlName="mode">
+            <option value="MOVE">Cambiar el horario</option>
+            <option value="CANCEL">Suspender esta clase</option>
+            <option value="RESTORE">Restaurar el horario habitual</option>
+          </select>
+        </label>
+        @if(pointForm.controls.mode.value === 'MOVE'){
+          <div class="form-grid">
+            <label class="form-label">Desde <input type="time" class="form-input" formControlName="startTime"></label>
+            <label class="form-label">Hasta <input type="time" class="form-input" formControlName="endTime"></label>
+          </div>
+        }
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" [disabled]="busy" (click)="pointChange=null">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="busy">Guardar este día</button>
+        </div>
+      </form>
+    </div>
+  }
   @if(selectedEvent){
     <div class="eco-modal-shade" role="presentation">
       <div class="eco-card eco-modal">
@@ -145,6 +201,7 @@
         <div class="form-actions">
           <button type="button" class="btn-secondary" (click)="selectedEvent=null">Cerrar</button>
           @if(canEdit){
+            <button type="button" class="btn-primary" (click)="editEvent(selectedEvent)">Editar evento</button>
             <button type="button" class="btn-danger" (click)="removeEvent(selectedEvent.id);selectedEvent=null">Eliminar evento</button>
           }
         </div>
@@ -158,7 +215,7 @@
           <p class="eco-error" role="alert">{{error}}</p>
         }
         <div class="eco-toolbar">
-          <h3 class="form-title">Nuevo evento escolar</h3>
+          <h3 class="form-title">{{editingEventId ? 'Editar evento escolar' : 'Nuevo evento escolar'}}</h3>
           <button
             class="btn-icon"
             type="button"
@@ -190,6 +247,7 @@
             <option value="GENERAL">General</option>
             <option value="REUNION">Reunión</option>
             <option value="FERIADO">Feriado</option>
+            <option value="SIN_CLASES">Jornada sin clases</option>
             <option value="ACTIVIDAD">Actividad</option>
           </select>
           @if(eventCategory.hasError('required') && eventCategory.touched) {
@@ -230,7 +288,7 @@
           </button>
         </div>
         <label class="form-label">Aula
-          <select class="form-input" name="room" formControlName="classroomId" required>
+          <select class="form-input" name="room" formControlName="classroomId" (change)="loadOptions()" required>
             @for(room of rooms();track room.id){
               <option [value]="room.id">{{room.name}}</option>
             }
@@ -239,6 +297,20 @@
             <small class="eco-field-error">Campo obligatorio</small>
           }
         </label>
+        @if(campus){
+          <label class="form-label">Materia y docente
+            <select class="form-input" [formControl]="lessonChoice" (change)="setLesson()" required>
+              <option value="">{{selectingLesson ? 'Cargando asignaciones…' : 'Elegí una asignación'}}</option>
+              @if(keepLegacy){<option value="legacy">{{legacyLabel}} (horario existente)</option>}
+              @for(option of lessonOptions(); track option.subjectId + option.teacherId){
+                <option [value]="option.subjectId + '/' + option.teacherId">{{option.subject}} · {{option.teacherName}}</option>
+              }
+            </select>
+          </label>
+          @if(!selectingLesson && !lessonOptions().length && !keepLegacy){
+            <p class="eco-muted">Asigná un docente a este curso con una materia del gestor para cargar su horario.</p>
+          }
+        } @else {
         <label class="form-label">Materia / Actividad
           <input name="subject" class="form-input" formControlName="subject" maxlength="255" required>
           @if (subject.hasError('spaces') && subject.touched) {
@@ -263,9 +335,10 @@
             <small class="eco-field-error">Máximo 255 caracteres.</small>
           }
         </label>
+        }
         <label class="form-label">Día
           <select name="day" class="form-input" formControlName="dayOfWeek">
-            @for(day of days;track day;let i=$index){
+            @for(day of roomDays;track day;let i=$index){
               <option [ngValue]="i+1">{{day}}</option>
             }
           </select>

@@ -1,0 +1,233 @@
+<main class="view-wrapper campus">
+  <h2 class="view-title">Espacios de aula</h2>
+  @if (loading()) {
+    <p role="status">Cargando materias…</p>
+  } @else if (!spaces().length && !error()) {
+    <p class="eco-empty">No hay materias disponibles para tu cuenta.</p>
+  }
+  <div class="campus-layout">
+    @if (spaces().length) {
+      <nav class="eco-card spaces" aria-label="Aulas y materias">
+        <h3 class="spaces-title">Materias</h3>
+        @for (space of spaces(); track space.classroomId + space.subjectId) {
+          <button type="button" class="space" [disabled]="busy()" [attr.aria-pressed]="selected() === space"
+                  (click)="select(space)">
+            <strong>{{space.subjectName}}</strong>
+            <span>{{space.classroomName}} · {{shifts[space.shift]}}</span>
+          </button>
+        }
+      </nav>
+    }
+    @if (selected(); as space) {
+      <section class="eco-card workspace" [attr.aria-label]="space.subjectName">
+        <header class="subject">
+          <h3>{{space.subjectName}}</h3>
+          <p>{{space.classroomName}} · {{shifts[space.shift]}} · {{space.academicYear}}</p>
+        </header>
+        <nav class="crumbs" aria-label="Ruta de carpetas">
+          <button type="button" [disabled]="busy()" (click)="navigate([])">Inicio</button>
+          @for (folder of path(); track folder.id; let index = $index) {
+            <span aria-hidden="true">›</span>
+            <button type="button" [disabled]="busy()" (click)="navigate(path().slice(0, index + 1))">{{folder.name}}</button>
+          }
+        </nav>
+        @if (error()) {
+          <p class="eco-error" role="alert">{{error()}}</p>
+        }
+        @if (material(); as item) {
+          <article class="content">
+            <button type="button" class="btn-secondary back" [disabled]="busy()" (click)="navigate(path())">← Volver a la carpeta</button>
+            <div>
+              <span class="tag" [attr.data-kind]="item.kind">{{kinds[item.kind]}}</span>
+              <h4>{{item.title}}</h4>
+              <p class="eco-muted">{{item.authorName}} · {{item.createdAt | date:'dd/MM/yyyy HH:mm':'-0300'}}</p>
+            </div>
+            @if (item.dueDate) {
+              <p class="deadline"><strong>Fecha límite</strong> {{item.dueDate | date:'dd/MM/yyyy'}} a las 23:59</p>
+            }
+            @if (item.body) {
+              <p class="written">{{item.body}}</p>
+            }
+            <div class="actions">
+              @if (item.resourceUrl) {
+                <a class="btn-secondary" [href]="item.resourceUrl" target="_blank" rel="noopener noreferrer">Abrir enlace ↗</a>
+              }
+              @if (item.fileName) {
+                <button type="button" class="btn-secondary file-button" (click)="download(item.fileName)">Descargar {{item.fileName}}</button>
+              }
+            </div>
+            @if (item.kind === 'TASK' && (role === 'TEACHER' || role === 'STUDENT' || role === 'TUTOR')) {
+              <section class="delivery-panel" aria-label="Entregas">
+                <h5>{{role === 'STUDENT' ? 'Mi entrega' : 'Entregas'}}</h5>
+                @if (deliveryLoading()) {
+                  <p role="status">Cargando entregas…</p>
+                } @else if (deliveryError()) {
+                  <p class="eco-error" role="alert">{{deliveryError()}}</p>
+                } @else if (!deliveries().length) {
+                  <p class="eco-empty">No hay alumnos matriculados para mostrar.</p>
+                }
+                @for (delivery of deliveries(); track delivery.studentId) {
+                  <article class="delivery">
+                    <header class="delivery-title">
+                      @if (role !== 'STUDENT') {
+                        <strong>{{delivery.studentName}}</strong>
+                      }
+                      <span class="tag" [attr.data-status]="delivery.status">{{statuses[delivery.status]}}</span>
+                    </header>
+                    @if (delivery.submittedAt) {
+                      <p class="eco-muted">{{delivery.submittedAt | date:'dd/MM/yyyy HH:mm':'-0300'}}</p>
+                    }
+                    @if (delivery.body) {
+                      <p class="written">{{delivery.body}}</p>
+                    }
+                    @if (delivery.fileName) {
+                      <button type="button" class="btn-secondary file-button" (click)="download(delivery.fileName, delivery)">Descargar {{delivery.fileName}}</button>
+                    }
+                    @if (delivery.reviewedAt) {
+                      <div class="feedback">
+                        @if (delivery.grade !== null) {
+                          <p><strong>Nota</strong> {{delivery.grade}} / 10</p>
+                        }
+                        @if (delivery.feedback) {
+                          <p class="written">{{delivery.feedback}}</p>
+                        }
+                      </div>
+                    }
+                    @if (role === 'TEACHER' && delivery.submittedAt) {
+                      @if (reviewing()?.studentId === delivery.studentId) {
+                        <form [formGroup]="review" (ngSubmit)="saveReview()" novalidate>
+                          <label class="form-label">Nota opcional
+                            <input class="form-input mark" type="number" min="0" max="10" step="0.01" formControlName="grade">
+                          </label>
+                          <label class="form-label">Comentario
+                            <textarea class="form-input" formControlName="feedback" rows="3" maxlength="4000"></textarea>
+                          </label>
+                          @if (review.invalid && review.touched) {
+                            <p class="eco-field-error" role="alert">Agregá un comentario o una nota de 0 a 10 con hasta dos decimales.</p>
+                          }
+                          <div class="actions">
+                            <button type="submit" class="btn-primary" [disabled]="busy()">Guardar corrección</button>
+                            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="reviewing.set(null)">Cancelar</button>
+                          </div>
+                        </form>
+                      } @else {
+                        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="startReview(delivery)">
+                          {{delivery.reviewedAt ? 'Editar corrección' : 'Corregir'}}
+                        </button>
+                      }
+                    }
+                    @if (role === 'STUDENT' && !delivery.reviewedAt) {
+                      <form [formGroup]="submission" (ngSubmit)="submit()" novalidate>
+                        @if (delivery.submittedAt) {
+                          <p>Podés reemplazar el texto y el archivo de esta entrega hasta que se corrija.</p>
+                        } @else if (delivery.status === 'MISSING') {
+                          <p>Podés entregar ahora. Se registrará fuera de tiempo.</p>
+                        }
+                        <label class="form-label">Texto de la entrega
+                          <textarea class="form-input" formControlName="body" rows="4" maxlength="8000"></textarea>
+                        </label>
+                        <label class="form-label">Archivo de la entrega · hasta 5 MB
+                          <input class="form-input" type="file" [accept]="attachmentTypes" (change)="pickFile(submission.controls.file, $event)">
+                        </label>
+                        @if (submission.invalid && submission.touched) {
+                          <p class="eco-field-error" role="alert">Agregá un texto o un archivo compatible de hasta 5 MB.</p>
+                        }
+                        <button type="submit" class="btn-primary" [disabled]="busy()">{{delivery.submittedAt ? 'Reemplazar entrega' : 'Entregar tarea'}}</button>
+                      </form>
+                    }
+                  </article>
+                }
+              </section>
+            }
+          </article>
+        } @else if (loadingBoard()) {
+          <p role="status">Cargando la materia…</p>
+        } @else {
+          <header class="folder-heading">
+            <h4>{{path().at(-1)?.name ?? 'Contenido de la materia'}}</h4>
+            @if (space.canPublish && !editorMode()) {
+              <div class="actions">
+                <button type="button" class="btn-secondary" (click)="openEditor('folder')">+ Nueva carpeta</button>
+                <button type="button" class="btn-primary" (click)="openEditor('material')">+ Publicar</button>
+              </div>
+            }
+          </header>
+          @if (editorMode() === 'folder') {
+            <form class="editor" [formGroup]="folderForm" (ngSubmit)="createFolder()" novalidate>
+              <label class="form-label">Nombre de la carpeta
+                <input class="form-input" formControlName="name" maxlength="100">
+              </label>
+              @if (folderForm.invalid && folderForm.touched) {
+                <p class="eco-field-error" role="alert">Escribí un nombre de hasta 100 caracteres.</p>
+              }
+              <div class="actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Crear carpeta</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="editorMode.set(null)">Cancelar</button>
+              </div>
+            </form>
+          } @else if (editorMode() === 'material') {
+            <form class="editor" [formGroup]="editor" (ngSubmit)="publish()" novalidate>
+              <label class="form-label">Tipo de publicación
+                <select class="form-input" formControlName="kind">
+                  <option value="TASK">Tarea</option>
+                  <option value="NOTICE">Aviso</option>
+                  <option value="CONTENT">Material</option>
+                </select>
+              </label>
+              <label class="form-label">Título
+                <input class="form-input" formControlName="title" maxlength="150">
+              </label>
+              <label class="form-label">{{editor.controls.kind.value === 'TASK' ? 'Consigna' : 'Texto'}}
+                <textarea class="form-input" formControlName="body" maxlength="8000" rows="5"></textarea>
+              </label>
+              <label class="form-label">Enlace
+                <input class="form-input" type="url" formControlName="resourceUrl" placeholder="https://" maxlength="2048">
+              </label>
+              <label class="form-label">Archivo adjunto · hasta 5 MB
+                <input class="form-input" type="file" [accept]="attachmentTypes" (change)="pickFile(editor.controls.file, $event)">
+              </label>
+              @if (editor.controls.kind.value === 'TASK') {
+                <label class="form-label">Fecha límite opcional
+                  <input class="form-input" type="date" formControlName="dueDate" [attr.min]="today()" max="2100-12-31">
+                </label>
+              }
+              @if (editor.invalid && editor.touched) {
+                <p class="eco-field-error" role="alert">Completá el título y agregá texto, un enlace válido o un archivo compatible. Revisá la fecha si la ingresaste.</p>
+              }
+              <div class="actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">{{busy() ? 'Publicando…' : 'Publicar'}}</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="editorMode.set(null)">Cancelar</button>
+              </div>
+            </form>
+          }
+          <div class="tiles">
+            @for (folder of folders(); track folder.id) {
+              <button type="button" class="tile" [disabled]="busy()" (click)="navigate([...path(), folder])">
+                <span class="tag folder-tag">Carpeta</span>
+                <strong>{{folder.name}}</strong>
+                <span class="arrow" aria-hidden="true">›</span>
+              </button>
+            }
+            @for (item of materials(); track item.id) {
+              <button type="button" class="tile" [disabled]="busy()" (click)="openMaterial(item)">
+                <span class="tag" [attr.data-kind]="item.kind">{{kinds[item.kind]}}</span>
+                <strong>{{item.title}}</strong>
+                @if (item.dueDate) {
+                  <span class="eco-muted">Vence el {{item.dueDate | date:'dd/MM/yyyy'}}</span>
+                }
+                <span class="arrow" aria-hidden="true">›</span>
+              </button>
+            }
+          </div>
+          @if (!folders().length && !materials().length && !editorMode() && !error()) {
+            <p class="eco-empty">Todavía no hay publicaciones ni carpetas acá.</p>
+          }
+        }
+      </section>
+    } @else if (error()) {
+      <p class="eco-error" role="alert">{{error()}}</p>
+    } @else if (spaces().length) {
+      <p class="eco-empty">Elegí una materia para ver su contenido.</p>
+    }
+  </div>
+</main>

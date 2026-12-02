@@ -1,0 +1,303 @@
+<main class="view-wrapper gradebook">
+  <header class="heading">
+    <div>
+      <h2 class="view-title">{{family ? 'Boletines publicados' : 'Notas y boletín'}}</h2>
+      @if (overview() && !family) { <p>Ciclo lectivo {{overview()?.year}}</p> }
+    </div>
+    @if (manager && overview()) {
+      <button type="button" class="btn-secondary" [disabled]="!!editor() || busy()" (click)="openPeriod()">Nuevo período</button>
+    }
+  </header>
+  @if (error()) { <p class="eco-error" role="alert">{{error()}}</p> }
+  @if (status()) { <p class="eco-success" role="status">{{status()}}</p> }
+  @if (overview(); as data) {
+    @if (family) {
+      @if (data.students.length > 1 || (role === 'TUTOR' && data.students.length)) {
+        <label class="form-label picker">Alumno
+          <select class="form-input" [value]="studentId()" (change)="selectStudent($any($event.target).value)">
+            <option value="">Elegí un alumno</option>
+            @for (student of data.students; track student.id) { <option [value]="student.id" [selected]="student.id === studentId()">{{student.name}}</option> }
+          </select>
+        </label>
+      }
+      @if (!data.students.length) {
+        <p class="eco-empty">No hay alumnos vinculados a esta cuenta.</p>
+      } @else if (studentId() && !loading() && !reports().length && !error()) {
+        <p class="eco-empty">Todavía no hay boletines publicados.</p>
+      }
+      @for (report of reports(); track report.id) {
+        <article class="eco-card panel report">
+          <header class="heading">
+            <div>
+              <h3>{{report.period}} · {{report.year}}</h3>
+              <p>{{report.student}} · {{report.room}} · {{shiftLabel(report.shift)}}</p>
+            </div>
+            <span class="chip">Versión {{report.version}} · {{report.publishedAt | date:'dd/MM/yyyy':'-0300'}}</span>
+          </header>
+          <ng-container *ngTemplateOutlet="subjectsTable; context: {$implicit: report.subjects}"></ng-container>
+        </article>
+      }
+    } @else {
+      @if (manager) {
+        <nav class="views" aria-label="Vistas de Notas y boletín">
+          <button type="button" [disabled]="!!editor() || busy()" [attr.aria-pressed]="view() === 'notes'" (click)="selectView('notes')">Notas</button>
+          <button type="button" [disabled]="!!editor() || busy()" [attr.aria-pressed]="view() === 'reports'" (click)="selectView('reports')">Boletines</button>
+          <button type="button" [disabled]="!!editor() || busy()" [attr.aria-pressed]="view() === 'progress'" (click)="selectView('progress')">Avance</button>
+        </nav>
+      }
+      @if (editor() === 'period') {
+        <form class="eco-card panel editor" [formGroup]="periodForm" (ngSubmit)="createPeriod()" novalidate>
+          <h3>Nuevo período</h3>
+          <label class="form-label">Nombre
+            <input class="form-input" formControlName="name" maxlength="70" placeholder="Primer trimestre">
+          </label>
+          <div class="filters">
+            <label class="form-label">Inicio
+              <input class="form-input" type="date" formControlName="startsOn">
+            </label>
+            <label class="form-label">Fin
+              <input class="form-input" type="date" formControlName="endsOn">
+            </label>
+          </div>
+          @if (periodForm.touched && periodForm.invalid) {
+            <p class="eco-field-error" role="alert">Escribí un nombre y elegí las fechas en orden.</p>
+          }
+          <div class="actions">
+            <button type="submit" class="btn-primary" [disabled]="busy()">Crear período</button>
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelEditor()">Cancelar</button>
+          </div>
+        </form>
+      }
+      @if (!data.periods.length && editor() !== 'period') {
+        <p class="eco-empty">{{manager ? 'Creá un período para empezar a cargar notas.' : 'La escuela todavía no habilitó un período.'}}</p>
+      }
+      @if (data.periods.length) {
+        @if (!courses().length) {
+          <p class="eco-empty">No hay cursos con materias asignadas disponibles para tu cuenta.</p>
+        } @else {
+          <section class="eco-card panel">
+            <div class="filters">
+              <label class="form-label">Período
+                <select class="form-input" [value]="periodId()" [disabled]="!!editor() || busy()"
+                        (change)="selectPeriod($any($event.target).value)">
+                  @for (item of data.periods; track item.id) { <option [value]="item.id" [selected]="item.id === periodId()">{{item.name}}</option> }
+                </select>
+              </label>
+              <label class="form-label">Curso y turno
+                <select class="form-input" [value]="courseId()" [disabled]="!!editor() || busy()"
+                        (change)="selectCourse($any($event.target).value)">
+                  <option value="">Elegí un curso</option>
+                  @for (course of courses(); track course.id) {
+                    <option [value]="course.id" [selected]="course.id === courseId()">{{course.roomName}} · {{shiftLabel(course.shift)}}</option>
+                  }
+                </select>
+              </label>
+              @if (courseId() && view() === 'notes') {
+                <label class="form-label">Materia
+                  <select class="form-input" [value]="subjectId()" [disabled]="!!editor() || busy()"
+                          (change)="selectSubject($any($event.target).value)">
+                    @for (subject of subjects(); track subject.subjectId) {
+                      <option [value]="subject.subjectId" [selected]="subject.subjectId === subjectId()">{{subject.subjectName}}</option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (courseId() && view() !== 'progress') {
+                <label class="form-label">Buscar alumno
+                  <input class="form-input" type="search" [value]="search()" (input)="search.set($any($event.target).value)"
+                         placeholder="Nombre o apellido">
+                </label>
+              }
+            </div>
+          </section>
+        }
+      }
+      @if (sheet(); as data) {
+        <section class="eco-card panel">
+          <header class="heading">
+            <h3>Planilla de notas</h3>
+            @if (teacher) {
+              <button type="button" class="btn-primary" [disabled]="!!editor() || busy()" (click)="openEvaluation()">Agregar evaluación</button>
+            }
+          </header>
+          @if (editor() === 'evaluation') {
+            <form class="editor" [formGroup]="evaluationForm" (ngSubmit)="createEvaluation()" novalidate>
+              <h4>Agregar evaluación</h4>
+              <div class="filters">
+                <label class="form-label">Origen
+                  <select class="form-input" formControlName="kind">
+                    <option value="manual">Evaluación manual</option><option value="task">Tarea de Espacios de aula</option>
+                  </select>
+                </label>
+                @if (evaluationForm.controls.kind.value === 'task') {
+                  <label class="form-label">Tarea que cuenta para el boletín
+                    <select class="form-input" formControlName="taskId">
+                      <option value="">{{data.tasks.length ? 'Elegí una tarea' : 'Sin tareas disponibles'}}</option>
+                      @for (task of data.tasks; track task.id) { <option [value]="task.id">{{task.title}}</option> }
+                    </select>
+                  </label>
+                } @else {
+                  <label class="form-label">Título
+                    <input class="form-input" formControlName="title" maxlength="150" placeholder="Prueba escrita">
+                  </label>
+                }
+                <label class="form-label">Fecha
+                  <input class="form-input" type="date" formControlName="date" [min]="period()?.startsOn ?? ''" [max]="period()?.endsOn ?? ''">
+                </label>
+              </div>
+              @if (evaluationForm.invalid && evaluationForm.touched) {
+                <p class="eco-field-error" role="alert">Completá la evaluación y revisá que la fecha esté dentro del período.</p>
+              }
+              <div class="actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Agregar</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelEditor()">Cancelar</button>
+              </div>
+            </form>
+          }
+          @if (editor() === 'scores' && activeEvaluation(); as evaluation) {
+            <form class="editor" [formGroup]="scores" (ngSubmit)="saveScores()" novalidate>
+              <h4>{{evaluation.title}}</h4>
+              <p class="eco-muted">Dejá la nota vacía para marcar la evaluación sin calificar.</p>
+              <div class="score-list">
+                @for (row of filteredRows(); track row.student.id) {
+                  <label class="score-row">
+                    <span>{{row.student.name}}</span>
+                    <input class="form-input" type="number" min="0" max="10" step="0.01" [formControlName]="row.student.id">
+                  </label>
+                }
+              </div>
+              @if (scores.invalid && scores.touched) {
+                <p class="eco-field-error" role="alert">Usá una nota de 0 a 10 con hasta dos decimales.</p>
+              }
+              <div class="actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Guardar notas</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelEditor()">Cancelar</button>
+              </div>
+            </form>
+          }
+          @if (editor() === 'remark') {
+            <form class="editor" (ngSubmit)="saveRemark()">
+              <label class="form-label">Observación para {{remarkStudent()?.name}}
+                <textarea class="form-input" [formControl]="remark" maxlength="1000" rows="3"></textarea>
+              </label>
+              <div class="actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Guardar observación</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelEditor()">Cancelar</button>
+              </div>
+            </form>
+          }
+          @if (filteredRows().length) {
+            <div class="table-wrap">
+              <table class="marks">
+                <thead>
+                  <tr>
+                    <th scope="col">Alumno</th>
+                    @for (evaluation of data.evaluations; track evaluation.id) {
+                      <th scope="col">
+                        <strong>{{evaluation.title}}</strong>
+                        <span>{{evaluation.taskId ? 'Tarea · ' : ''}}{{(evaluation.date + 'T12:00:00Z') | date:'dd/MM':'UTC'}}</span>
+                        @if (teacher) {
+                          <div class="actions">
+                            @if (!evaluation.taskId) {
+                              <button type="button" class="text-button" [disabled]="!!editor() || busy()" (click)="openScores(evaluation)">Cargar notas</button>
+                            }
+                            <button type="button" class="text-button" [disabled]="!!editor() || busy()" (click)="removeEvaluation(evaluation)">Quitar</button>
+                          </div>
+                        }
+                      </th>
+                    }
+                    <th scope="col">Promedio</th>
+                    <th scope="col">Observación</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of filteredRows(); track row.student.id) {
+                    <tr>
+                      <th scope="row">{{row.student.name}}</th>
+                      @for (evaluation of data.evaluations; track evaluation.id) {
+                        <td>{{row.grades[evaluation.id] === undefined ? 'Sin calificar' : grade(row.grades[evaluation.id])}}</td>
+                      }
+                      <td><strong>{{row.average === null ? 'Sin calificaciones' : grade(row.average)}}</strong></td>
+                      <td>
+                        @if (row.remark) { <p class="remark">{{row.remark}}</p> }
+                        @if (teacher) {
+                          <button type="button" class="text-button" [disabled]="!!editor() || busy()" (click)="openRemark(row)">
+                            {{row.remark ? 'Editar observación' : 'Agregar observación'}}
+                          </button>
+                        }
+                        @else if (!row.remark) { — }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else { <p class="eco-empty">No hay alumnos para esta búsqueda.</p> }
+        </section>
+      }
+      @if (courseId() && view() === 'reports' && manager && !loading() && !error()) {
+        <section class="eco-card panel">
+          <header class="heading">
+            <h3>Borradores del curso</h3>
+            <button type="button" class="btn-primary" [disabled]="!!editor() || busy() || !canPublishCourse()"
+                    (click)="publish()">Publicar todo el curso</button>
+          </header>
+          @if (drafts().length && !canPublishCourse()) {
+            <p class="eco-muted">Para publicar todo el curso, cada alumno debe tener al menos una nota. También podés publicar boletines individuales.</p>
+          }
+          @if (!filteredDrafts().length) { <p class="eco-empty">No hay alumnos para esta búsqueda.</p> }
+          @for (draft of filteredDrafts(); track draft.student.id) {
+            <article class="draft">
+              <header class="heading">
+                <div>
+                  <h4>{{draft.student.name}}</h4>
+                  <p>{{draft.latestVersion ? 'Última versión publicada · ' + draft.latestVersion : 'Pendiente de publicación'}}</p>
+                </div>
+                <button type="button" class="btn-secondary" [disabled]="!!editor() || busy() || !hasGrades(draft)" (click)="publish(draft)">
+                  {{draft.latestVersion ? 'Publicar nueva versión' : 'Publicar boletín'}}
+                </button>
+              </header>
+              <ng-container *ngTemplateOutlet="subjectsTable; context: {$implicit: draft.subjects}"></ng-container>
+            </article>
+          }
+        </section>
+      }
+      @if (courseId() && view() === 'progress' && !loading() && !error()) {
+        <section class="eco-card panel">
+          <h3>Avance del período</h3>
+          @for (subject of progress(); track subject.subject) {
+            <div class="progress-row">
+              <strong>{{subject.subject}}</strong>
+              <span>{{subject.assessments}} evaluaciones</span>
+              <span>{{subject.graded}} de {{subject.expected}} notas cargadas</span>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+  @if (loading()) { <p role="status">Cargando…</p> }
+</main>
+
+<ng-template #subjectsTable let-subjects>
+  <div class="subject-results">
+    @for (subject of subjects; track subject.subjectId) {
+      <details>
+        <summary>
+          <span>{{subject.subject}}</span>
+          <strong>{{subject.average === null ? 'Sin calificaciones' : grade(subject.average)}}</strong>
+        </summary>
+        <div class="subject-content">
+          @if (!subject.assessments.length) { <p class="eco-muted">Sin evaluaciones en el período.</p> }
+          @for (assessment of subject.assessments; track assessment.id) {
+            <div class="assessment">
+              <span>{{assessment.title}}</span>
+              <span>{{assessment.grade === null ? 'Sin calificar' : grade(assessment.grade)}}</span>
+            </div>
+          }
+          @if (subject.remark) { <p class="remark">{{subject.remark}}</p> }
+        </div>
+      </details>
+    }
+  </div>
+</ng-template>
