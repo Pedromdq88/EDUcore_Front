@@ -111,7 +111,7 @@ export class ShiftList implements OnInit {
     } : {
       name: '',
       minimumAge: this.currentLevel.initialAge,
-      shift: 'MANANA'
+      shift: ''
     });
     afterNextRender(() => this.roomNameInput()?.nativeElement.focus(), { injector: this.injector });
   }

@@ -9,12 +9,14 @@ import { CalendarService } from '../../services/calendar/calendar';
 import { ShiftService } from '../../services/shift/shift';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { getMultiTenantHeaders } from '../../services/tenant/tenant';
+import { getMultiTenantHeaders, TenantService } from '../../services/tenant/tenant';
 import { hasClassroomForum } from '../../education-level';
 import { schoolDate } from '../../utils/school-date';
 import { apiErrorMessage } from '../../utils/forms/api-error';
 interface RoomSchedule {
   id: string;
+  validFrom: string;
+  validUntil: string;
   classroomId: string;
   subject: string;
   subjectId?: string;
@@ -45,16 +47,38 @@ export class Calendar implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);
   private readonly dialogs = inject(UiDialogService);
   private readonly http = inject(HttpClient);
+  private readonly tenant = inject(TenantService);
   readonly canDiscardForm = canDiscardForm;
-  section: 'school' | 'rooms' = 'school';
-  roomView: 'week' | 'month' = 'month';
+  section: 'school' | 'rooms' = ['STUDENT','TUTOR','TEACHER'].includes(sessionStorage.getItem('current_user_role') || '') ? 'rooms' : 'school';
+  roomView: 'week' | 'month' = this.section === 'rooms' ? 'week' : 'month';
   monthOffset = 0;
   weekOffset = 0;
   readonly today = schoolDate();
+  private scheduleYear = Number(this.today.slice(0, 4));
+  private scheduleYearLoaded = false;
   readonly campus = hasClassroomForum(sessionStorage.getItem('current_institution_level'));
   readonly exceptions = signal<LessonException[]>([]);
   readonly deadlines = signal<Deadline[]>([]);
   readonly lessonOptions = signal<LessonOption[]>([]);
+  readonly subjectChoice = new FormControl('', {nonNullable:true, validators:[Validators.required]});
+  readonly teacherChoice = new FormControl('', {nonNullable:true, validators:[Validators.required]});
+  get availableSubjects() {
+    return [...new Map(this.lessonOptions().map(o=>[o.subjectId,o.subject])).entries()];
+  }
+  get availableTeachers() {
+    return this.lessonOptions().filter(o=>o.subjectId===this.subjectChoice.value);
+  }
+  changeSubject() {
+    this.teacherChoice.reset();
+    if (this.availableTeachers.length===1) this.teacherChoice.setValue(this.availableTeachers[0].teacherId);
+    this.changeTeacher();
+  }
+  changeTeacher() {
+    const option=this.availableTeachers.find(o=>o.teacherId===this.teacherChoice.value);
+    this.lessonChoice.setValue(option ? option.subjectId+'/'+option.teacherId : '');
+    this.setLesson();
+    this.scheduleForm.updateValueAndValidity();
+  }
   readonly lessonChoice = new FormControl('', { nonNullable: true, validators: [Validators.required] });
   readonly shiftFilter = new FormControl('', { nonNullable: true });
   selectingLesson = false;
@@ -164,20 +188,34 @@ export class Calendar implements OnInit {
     }, {
       validators: [scheduleOrder, group => {
         const value = group.getRawValue();
-        if (!value.startTime || !value.endTime)
-          return null;
-        const conflict = this.schedules().some(item => item.id !== this.editingScheduleId &&
-          Number(item.dayOfWeek) === Number(value.dayOfWeek) &&
-          (item.classroomId === value.classroomId || item.teacherName.trim().toLowerCase() === String(value.teacherName).trim().toLowerCase()) &&
-          value.startTime.padEnd(8, ':00') < item.endTime.padEnd(8, ':00') && item.startTime.padEnd(8, ':00') < value.endTime.padEnd(8, ':00'));
-        return conflict ? {
-          overlap: true
-        } : null;
+        const edited = this.schedules().find(item => item.id === this.editingScheduleId);
+        if ((!edited && !this.scheduleYearLoaded) || !value.startTime || !value.endTime) return null;
+        const cycleStart = edited?.validFrom ?? `${this.scheduleYear}-01-01`;
+        const effective = cycleStart > this.today ? cycleStart : this.today;
+        const end = edited?.validUntil ?? `${this.scheduleYear + 1}-01-01`;
+        const conflict = this.schedules().some(item => item.id !== this.editingScheduleId
+          && item.validUntil > effective && item.validFrom < end
+          && item.dayOfWeek === Number(value.dayOfWeek)
+          && (item.classroomId === value.classroomId || (item.teacherId && this.teacherChoice.value ? item.teacherId === this.teacherChoice.value : item.teacherName.trim().toLowerCase() === String(value.teacherName).trim().toLowerCase()))
+          && value.startTime.padEnd(8, ':00') < item.endTime.padEnd(8, ':00')
+          && item.startTime.padEnd(8, ':00') < value.endTime.padEnd(8, ':00'));
+        return conflict ? { overlap: true } : null;
       }]
     });
   }
   ngOnInit(): void {
     this.loadAll();
+    if (this.canEdit) this.tenant.getProfile().subscribe({
+      next: response => {
+        const year = Number((response.profile ?? response).academicYear);
+        if (Number.isInteger(year) && year >= 2000 && year <= 2100) {
+          this.scheduleYear = year;
+          this.scheduleYearLoaded = true;
+          this.scheduleForm.updateValueAndValidity();
+        }
+      },
+      error: () => { /* La API sigue validando las superposiciones si el perfil no se pudo consultar. */ }
+    });
   }
   openNewEvent(): void {
     if (!this.canEdit)
@@ -226,6 +264,19 @@ export class Calendar implements OnInit {
     });
   }
 
+  get unlinkedSchedules() {
+    return this.filteredSchedules.filter(s => (!s.teacherId || !s.subjectId) && s.validUntil > this.today);
+  }
+  get nextWeekOffset(): number | null {
+    const start = this.roomWeek[0].date;
+    const dates = this.filteredSchedules.map(s => {
+      const d = new Date((s.validFrom > start ? s.validFrom : start) + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + (s.dayOfWeek - d.getUTCDay() + 7) % 7);
+      return d.toISOString().slice(0,10) < s.validUntil ? d.getTime() : Infinity;
+    });
+    const days = (Math.min(...dates) - Date.parse(start + 'T12:00:00Z')) / 86400000;
+    return Number.isFinite(days) && days >= 7 ? this.weekOffset + Math.floor(days / 7) : null;
+  }
   get weekLabel(): string {
     const week = this.roomWeek;
     return this.shortDate(week[0].date) + ' – ' + this.shortDate(week[4].date);
@@ -252,7 +303,8 @@ export class Calendar implements OnInit {
   }
 
   private onDate(date: string, weekday: number) {
-    return this.filteredSchedules.filter(s => s.dayOfWeek === weekday).map(item => {
+    return this.filteredSchedules.filter(s => s.dayOfWeek === weekday
+      && date >= s.validFrom && date < s.validUntil).map(item => {
       const change = this.exceptions().find(ex => ex.scheduleId === item.id && ex.date === date);
       return { ...item, startTime: change?.startTime ?? item.startTime, endTime: change?.endTime ?? item.endTime,
         changed: !!change, cancelled: !!change && !change.startTime };
@@ -403,9 +455,13 @@ export class Calendar implements OnInit {
 
   loadOptions(): void {
     const request = ++this.optionsRequest;
+    this.selectingLesson = false;
     this.lessonChoice.reset();
     this.lessonOptions.set([]);
-    if (!this.campus || !this.classroomId.value) return;
+    this.subjectChoice.reset();
+    this.teacherChoice.reset();
+    this.setLesson();
+    if (!this.classroomId.value) return;
     this.selectingLesson = true;
     this.http.get<LessonOption[]>('/api/v1/class-schedules/options', { headers: getMultiTenantHeaders(),
       params: { classroomId: this.classroomId.value } }).subscribe({
@@ -415,9 +471,14 @@ export class Calendar implements OnInit {
         this.lessonOptions.set(options);
         const current = this.existingLesson;
         if (current?.subjectId && options.some(o => o.subjectId === current.subjectId && o.teacherId === current.teacherId)) {
+          this.subjectChoice.setValue(current.subjectId);
+          this.teacherChoice.setValue(current.teacherId!);
           this.lessonChoice.setValue(current.subjectId + '/' + current.teacherId);
+        } else if (!current && this.availableSubjects.length === 1) {
+          this.subjectChoice.setValue(this.availableSubjects[0][0]);
+          this.changeSubject();
         } else if (this.keepLegacy) {
-          this.lessonChoice.setValue('legacy');
+          this.lessonChoice.setValue('');
         }
         this.setLesson();
       },
@@ -441,7 +502,7 @@ export class Calendar implements OnInit {
     }
     this.scheduleForm.markAllAsTouched();
     this.lessonChoice.markAsTouched();
-    if (this.campus && (this.selectingLesson || this.lessonChoice.invalid)) {
+    if (this.selectingLesson || this.lessonChoice.invalid || !this.availableTeachers.some(o => o.teacherId === this.teacherChoice.value)) {
       this.error = 'Elegí la materia y el docente asignado.';
       return;
     }
@@ -504,7 +565,7 @@ export class Calendar implements OnInit {
     });
   }
   async removeSchedule(id: string): Promise<void> {
-    if (!this.canEdit || !(await this.dialogs.confirm('¿Eliminar este horario recurrente?')))
+    if (!this.canEdit || !(await this.dialogs.confirm('¿Dar de baja este horario a partir de hoy? Se conservarán las fechas anteriores.')))
       return;
     this.shifts.deleteClassSchedule(id).subscribe({
       next: () => this.loadAll(),

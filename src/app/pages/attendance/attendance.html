@@ -1,7 +1,7 @@
-<main class="view-wrapper attendance">
+<div class="view-wrapper attendance">
   <header class="attendance-header">
     <div><h2 class="view-title">Asistencia</h2>
-      @if (overview(); as data) { <p>Ciclo lectivo {{data.year}}</p> }
+      @if (overview(); as data) { <p>Ciclo activo {{data.year}}</p> }
     </div>
     <div class="actions">
       <a class="btn-secondary" routerLink="/calendar">Ver calendario</a>
@@ -33,6 +33,13 @@
     } @else {
       <section class="eco-card sheet" aria-label="Calendario de asistencia">
         <div class="filters">
+          @if ((data.years?.length ?? 0) > 1) {
+            <label class="form-label">Ciclo lectivo
+              <select class="form-input" [value]="selectedYear()" [disabled]="!!date()" (change)="selectYear(+$any($event.target).value)">
+                @for (year of data.years; track year) { <option [value]="year">{{year}}</option> }
+              </select>
+            </label>
+          }
           <label class="form-label">Curso
             <select class="form-input" [value]="room()?.id ?? ''" [disabled]="!!date()" (change)="selectRoom($any($event.target).value)">
               <option value="">Elegí un curso</option>
@@ -80,7 +87,7 @@
                   </p>
                 }
               </div>
-            } @else if (canWrite) {
+            } @else if (canWrite && activeYear()) {
               <p class="eco-muted">Elegí un día habilitado para pasar lista o corregirla.</p>
             }
             <div class="days">
@@ -89,7 +96,7 @@
               }
               @for (cell of calendar(); track $index) {
                 @if (cell) {
-                  <button class="day" type="button" [disabled]="!canWrite || !!date() || cell.closed || cell.future"
+                  <button class="day" type="button" [disabled]="!canWrite || !activeYear() || !!date() || cell.closed || cell.future"
                           [class.saved-day]="cell.saved && !student()" [class.absent]="!!cell.mark?.units"
                           [class.closed]="cell.closed" [class.selected]="date() === cell.date"
                           [attr.aria-label]="cell.date" (click)="openDay(cell.date)">
@@ -131,6 +138,12 @@
         <h3>Pasar lista · {{(date() + 'T12:00:00Z') | date:'dd/MM/yyyy':'UTC'}}</h3>
         <button type="button" class="btn-secondary" [disabled]="busy()" (click)="closeDay()">Cerrar lista</button>
       </header>
+      @if (registeredElsewhere().length) {
+        <p class="eco-muted">Ya tienen asistencia en otro curso para este turno:</p>
+        <ul>
+          @for (student of registeredElsewhere(); track student.id) { <li>{{student.name}}</li> }
+        </ul>
+      }
       @if (!rows().length) {
         <p>{{busy() ? 'Cargando alumnos…' : 'Este curso no tiene alumnos para registrar en esa fecha.'}}</p>
       } @else {
@@ -155,4 +168,4 @@
       }
     </section>
   }
-</main>
+</div>

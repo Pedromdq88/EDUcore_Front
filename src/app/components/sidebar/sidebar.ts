@@ -23,6 +23,7 @@ export class Sidebar {
       return false;
     return can(sessionStorage.getItem('current_user_role'), capability);
   }
+  get isDirector(): boolean { return sessionStorage.getItem('current_user_role') === 'DIRECTOR'; }
   get isTutor(): boolean {
     return sessionStorage.getItem('current_user_role') === 'TUTOR';
   }

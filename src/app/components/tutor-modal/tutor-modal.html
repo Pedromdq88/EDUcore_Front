@@ -85,7 +85,7 @@
           }
         </label>
         <label class="form-label">Correo *
-          <input class="form-input" type="email" name="email" formControlName="email" required maxlength="30">
+          <input class="form-input" type="email" name="email" formControlName="email" required maxlength="150">
           @if (email.hasError('duplicate') && email.touched) {
             <small class="eco-field-error" role="alert">Ya existe un registro con este correo.</small>
           }

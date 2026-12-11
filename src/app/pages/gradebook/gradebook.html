@@ -1,4 +1,4 @@
-<main class="view-wrapper gradebook">
+<div class="view-wrapper gradebook">
   <header class="heading">
     <div>
       <h2 class="view-title">{{family ? 'Boletines publicados' : 'Notas y boletín'}}</h2>
@@ -277,7 +277,7 @@
     }
   }
   @if (loading()) { <p role="status">Cargando…</p> }
-</main>
+</div>
 
 <ng-template #subjectsTable let-subjects>
   <div class="subject-results">

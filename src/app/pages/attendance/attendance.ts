@@ -12,9 +12,9 @@ import { schoolDate } from '../../utils/school-date';
 type Room = { id: string; name: string; shift: string };
 type Person = { id: string; name: string };
 type Policy = { limitUnits: number | null; countExcused: boolean };
-type Overview = { year: number; rooms: Room[]; policy: Policy };
+type Overview = { year: number; rooms: Room[]; policy: Policy; years?: number[] };
 type Mark = { studentId: string; units: number; excused: boolean };
-type Day = { revision: number; students: Person[]; marks: Mark[] };
+type Day = { revision: number; students: Person[]; marks: Mark[]; registeredElsewhere?: Person[] };
 type Month = {
   savedDates: string[]; closedDates: string[]; students: Person[];
   marks: { date: string; units: number; excused: boolean }[];
@@ -45,9 +45,12 @@ export class Attendance implements OnInit {
   readonly room = signal<Room | null>(null);
   readonly shift = signal('');
   readonly monthDate = signal(schoolDate().slice(0, 7) + '-01');
+  readonly selectedYear = computed(() => Number(this.monthDate().slice(0,4)));
+  readonly activeYear = computed(() => this.selectedYear() === this.overview()?.year);
   readonly student = signal('');
   readonly date = signal('');
   readonly rows = signal<Row[]>([]);
+  readonly registeredElsewhere = signal<Person[]>([]);
   readonly busy = signal(false);
   readonly loadingMonth = signal(false);
   readonly error = signal('');
@@ -103,8 +106,16 @@ export class Attendance implements OnInit {
   moveMonth(delta: number): void {
     const [year, month] = this.monthDate().split('-').map(Number);
     const target = new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 10);
-    if (!target.startsWith(String(this.overview()?.year))) return;
+    if (!target.startsWith(String(this.selectedYear()))) return;
     this.monthDate.set(target);
+    this.loadMonth();
+  }
+
+  selectYear(year: number): void {
+    const data = this.overview();
+    if (!data || !(data.years ?? [data.year]).includes(year) || this.date()) return;
+    this.student.set('');
+    this.monthDate.set(year + this.monthDate().slice(4));
     this.loadMonth();
   }
 
@@ -114,8 +125,9 @@ export class Attendance implements OnInit {
   }
 
   openDay(date: string): void {
-    if (!this.canWrite || this.busy()) return;
+    if (!this.canWrite || !this.activeYear() || this.busy()) return;
     this.date.set(date);
+    this.registeredElsewhere.set([]);
     this.busy.set(true);
     this.error.set('');
     this.status.set('');
@@ -203,6 +215,7 @@ export class Attendance implements OnInit {
   private scope() { return { roomId: this.room()?.id ?? '', shift: this.shift() }; }
 
   private setDay(day: Day): void {
+    this.registeredElsewhere.set(day.registeredElsewhere ?? []);
     this.revision = day.revision;
     const marks = new Map(day.marks.map(mark => [mark.studentId, mark]));
     this.rows.set(day.students.map(student => ({

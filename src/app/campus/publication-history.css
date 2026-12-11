@@ -1,0 +1,16 @@
+main { display:grid; gap:1rem; color:#18394c; grid-template-columns:minmax(0,1fr); }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.9rem; }
+form,article { padding:clamp(.9rem,2vw,1.4rem); overflow-wrap:anywhere; }
+form,.compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.85rem; }
+form { align-items:end; }
+label { display:grid; gap:.4rem; min-width:0; font-size:.83rem; font-weight:600; }
+select { width:100%; min-width:0; }
+span { display:inline-block; border-radius:2rem; background:#def3eb; color:#105a46; padding:.3rem .7rem; font-size:.78rem; font-weight:650; }
+.deleted { background:#ffe8e8; color:#922b36; }
+time { margin-left:.7rem; color:#506779; font-size:.83rem; }
+h3 { margin:.75rem 0 .4rem; font-size:1.1rem; }
+p { margin:.25rem 0; font-size:.9rem; }
+section { margin-top:1rem; border-top:1px solid #dce6ed; padding-top:.9rem; }
+.compare p { padding:.85rem; white-space:pre-wrap; background:#f3f6fa; border-radius:.6rem; }
+.compare p:nth-child(2) { background:#ecf8f4; }
+b { display:block; margin-bottom:.45rem; font-size:.78rem; }

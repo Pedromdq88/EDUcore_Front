@@ -1,0 +1,36 @@
+<dialog #box aria-labelledby="export-title" (cancel)="busy() && $event.preventDefault()">
+  <header><div><small>EXCEL · {{entries.length}} ALUMNOS</small><h2 id="export-title">Personalizar planilla</h2></div>
+    <button class="close" aria-label="Cerrar" [disabled]="busy()" (click)="box.close()">×</button></header>
+  <fieldset [disabled]="busy()">
+    <aside><h3>Hojas del archivo</h3>
+      @for(s of sections;track s.name;let i=$index){
+        <div class="item" [class.active]="active===i">
+          <input type="checkbox" [attr.aria-label]="'Incluir '+s.name" [formControl]="s.enabled" (change)="active=i">
+          <button (click)="active=i" [attr.aria-pressed]="active===i">
+            <span class="ordinal" aria-hidden="true">0{{i+1}}</span>
+            <span>{{s.name}}<small>{{s.enabled.value?count(s)+' de '+s.columns.length+' columnas':'No incluida'}}</small></span>
+          </button>
+        </div>
+      }
+    </aside>
+    @let current=sections[active];
+    <section>
+      <h3>{{current.name}}</h3>
+      <p>{{active===4?'Se aplicará la misma selección a las '+groups.size+' hojas de aula.':active===3?'El resumen incluye solo los alumnos filtrados.':'Elegí los datos que querés incluir.'}}</p>
+      @if(!current.enabled.value){
+        <button class="btn-secondary" (click)="current.enabled.setValue(true)">Incluir esta hoja</button>
+      }@else{
+        <div class="quick"><button (click)="select(current,true)">Seleccionar todas</button><button (click)="select(current,false)">Quitar todas</button></div>
+        <div class="grid">
+          @for(c of current.columns;track c.label){<label><input type="checkbox" [formControl]="c.selected">{{c.label}}</label>}
+        </div>
+      }
+    </section>
+  </fieldset>
+  @if(error()){<p class="warning" role="alert">{{error()}}</p>}
+  <footer><strong aria-live="polite">{{invalid?(sheetCount?'Elegí al menos una columna por hoja.':'Elegí al menos una hoja.'):sheetCount+(sheetCount===1?' hoja':' hojas')+' · '+entries.length+' alumnos'}}</strong>
+    <button class="btn-secondary" [disabled]="busy()" (click)="box.close()">Cancelar</button>
+    <button class="btn-primary download" [disabled]="busy() || invalid" (click)="download()">{{busy()?'Preparando…':'Descargar Excel'}}</button>
+  </footer>
+</dialog>
+

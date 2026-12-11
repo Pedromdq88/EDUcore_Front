@@ -184,7 +184,7 @@
             email
             formControlName="receiptEmail"
             required
-            maxlength="30"
+            maxlength="150"
             autocomplete="email">
           @if (receiptEmail.hasError('required') && receiptEmail.touched) {
             <small class="eco-field-error">Correo para comprobantes obligatorio.</small>
@@ -193,7 +193,7 @@
             <small class="eco-field-error">Correo para comprobantes: formato inválido.</small>
           }
           @if (receiptEmail.hasError('maxlength') && receiptEmail.touched) {
-            <small class="eco-field-error">Correo para comprobantes: máximo 30 caracteres.</small>
+            <small class="eco-field-error">Correo para comprobantes: máximo 150 caracteres.</small>
           }
         </label>
         @if(needsEmailVerification('receiptEmail')) {
@@ -237,7 +237,7 @@
             email
             formControlName="feeQueryEmail"
             required
-            maxlength="30"
+            maxlength="150"
             autocomplete="email">
           @if (feeQueryEmail.hasError('required') && feeQueryEmail.touched) {
             <small class="eco-field-error">Correo de consultas obligatorio.</small>
@@ -246,7 +246,7 @@
             <small class="eco-field-error">Correo de consultas: formato inválido.</small>
           }
           @if (feeQueryEmail.hasError('maxlength') && feeQueryEmail.touched) {
-            <small class="eco-field-error">Correo de consultas: máximo 30 caracteres.</small>
+            <small class="eco-field-error">Correo de consultas: máximo 150 caracteres.</small>
           }
         </label>
         @if(needsEmailVerification('feeQueryEmail')) {

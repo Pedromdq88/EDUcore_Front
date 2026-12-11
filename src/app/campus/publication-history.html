@@ -1,0 +1,49 @@
+<main class="view-wrapper">
+  <header><h2 class="view-title">Historial de publicaciones</h2>
+    <button type="button" class="btn-secondary" [disabled]="loading()" (click)="load()">Actualizar</button>
+  </header>
+  <form class="eco-card" [formGroup]="filters">
+    <label>Aula y turno<select class="form-input" formControlName="roomId"><option value="">Todas las aulas</option>
+      @for (o of rooms(); track o[0]) { <option [value]="o[0]">{{o[1]}}</option> }</select></label>
+    <label>Materia<select class="form-input" formControlName="subjectId"><option value="">Todas las materias</option>
+      @for (o of subjects(); track o[0]) { <option [value]="o[0]">{{o[1]}}</option> }</select></label>
+    <label>Docente que hizo el cambio<select class="form-input" formControlName="editorId"><option value="">Todos los docentes</option>
+      @for (o of editors(); track o[0]) { <option [value]="o[0]">{{o[1]}}</option> }</select></label>
+    <label>Ciclo lectivo<select class="form-input" formControlName="year"><option value="">Todos los ciclos</option>
+      @for (y of years(); track y) { <option [value]="y">{{y}}</option> }</select></label>
+    <label>Acción<select class="form-input" formControlName="action"><option value="">Todos los cambios</option>
+      <option value="edit">Ediciones</option><option value="delete">Eliminaciones</option></select></label>
+    <button type="button" class="btn-secondary" (click)="filters.reset()">Limpiar filtros</button>
+  </form>
+  @if (loading()) { <p role="status">Cargando historial…</p> }
+  @else if (failed()) { <button class="btn-secondary" (click)="load()">Reintentar</button> }
+  @else {
+    <p class="eco-muted" role="status">{{results().length}} de {{rows().length}} registros · Más recientes primero</p>
+    @for (row of results().slice(0,limit()); track row.id) {
+      <article class="eco-card">
+        <header>
+          <div><span [class.deleted]="row.deleted">{{row.deleted ? 'Eliminada' : 'Editada'}}</span>
+            <time>{{row.at | date:'dd/MM/yyyy HH:mm:ss':'-0300'}}</time>
+            <h3>{{row.title}}</h3>
+            <p>{{roomLabel(row)}} · {{subjectLabel(row)}} · {{row.year}}</p>
+            <p>{{row.deleted ? 'Eliminó' : 'Editó'}} <strong>{{row.editor}}</strong></p>
+          </div>
+          <button type="button" class="btn-secondary" [attr.aria-expanded]="active() === row.id" (click)="toggle(row)">
+            {{active() === row.id ? 'Cerrar detalle' : row.deleted ? 'Ver publicación' : 'Ver cambios'}}
+          </button>
+        </header>
+        @if (active() === row.id) {
+          @if (fields(); as details) {
+            @for (field of details; track field.label) {
+              <section><strong>{{field.label}}</strong><div class="compare">
+                @if (!row.deleted) { <p><b>Antes</b>{{field.before}}</p> }
+                <p>@if (!row.deleted) { <b>Después</b> }{{field.after}}</p>
+              </div></section>
+            }
+          } @else { <p role="status">Cargando detalle…</p> }
+        }
+      </article>
+    } @empty { <p class="eco-empty">{{rows().length ? 'No hay cambios con estos filtros.' : 'Todavía no se registraron ediciones ni eliminaciones.'}}</p> }
+    @if (results().length > limit()) { <button class="btn-secondary" (click)="limit.set(limit()+20)">Ver más registros</button> }
+  }
+</main>

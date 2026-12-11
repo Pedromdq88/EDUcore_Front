@@ -268,7 +268,7 @@ export class StudentForm implements OnInit {
     });
     this.legajoNumber = new FormControl<string>('', {
       nonNullable: true,
-      validators: studentOptionalRules.legajoNumber.validators
+      validators: [Validators.required, ...studentOptionalRules.legajoNumber.validators]
     });
     this.birthDate = new FormControl<string>('', {
       nonNullable: true,
@@ -496,6 +496,7 @@ export class StudentForm implements OnInit {
   optionalFieldError(field: keyof typeof studentOptionalRules): string {
     const control = this.studentForm.get(field)!;
     if (!control.touched || !control.errors) return '';
+    if (field === 'legajoNumber' && (control.hasError('required') || control.hasError('spaces'))) return 'El número de legajo es obligatorio.';
     if (control.hasError('duplicate')) return 'Ya existe un alumno con este legajo.';
     if (control.hasError('spaces')) return 'Completá el dato o dejalo vacío; no ingreses solo espacios.';
     if (control.hasError('maxlength')) return `Máximo ${studentOptionalRules[field].max} caracteres.`;
@@ -707,7 +708,7 @@ export class StudentForm implements OnInit {
       return;
     }
     const dni = this.documentNumber.value.trim();
-    const legajo = this.legajoNumber.value.trim();
+    const legajo = String(this.legajoNumber.value ?? '').trim();
     const duplicado = this.knownStudents.some(s => s.id !== this.editingId && dni && String(s.documentNumber || '').trim() === dni);
     const legajoDuplicado = this.knownStudents.some(s => s.id !== this.editingId && legajo && String(s.legajoNumber || '').trim().toLowerCase() === legajo.toLowerCase());
     if (duplicado) {

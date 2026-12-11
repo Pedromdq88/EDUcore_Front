@@ -104,7 +104,7 @@ export class TutorModal implements OnInit {
         Validators.required,
         Validators.email,
         Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-        Validators.maxLength(30)
+        Validators.maxLength(150)
       ]
     });
     this.nacionalidad = new FormControl<string>('Argentina', {

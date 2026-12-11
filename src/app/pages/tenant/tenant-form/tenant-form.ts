@@ -97,7 +97,7 @@ export class TenantForm implements OnInit {
     this.email = new FormControl('', [
       Validators.email,
       Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-      Validators.maxLength(30)
+      Validators.maxLength(150)
     ]);
     this.address = new FormControl('', [Validators.maxLength(255)]);
     this.reasonControl = new FormControl('', this.isDirector ? [Validators.maxLength(4000)] : [Validators.required, Validators.maxLength(4000)]);

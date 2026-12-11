@@ -194,9 +194,9 @@
               <small class="eco-field-error" role="alert">Ya existe un alumno con ese DNI.</small>
             }
           </label>
-          <label class="form-label">Legajo
-            <input class="form-input" name="legajoNumber" formControlName="legajoNumber" maxlength="50" aria-describedby="legajoNumber-hint">
-            <small id="legajoNumber-hint" class="eco-muted">Opcional. {{ optionalRules.legajoNumber.hint }}</small>
+          <label class="form-label">Legajo *
+            <input class="form-input" name="legajoNumber" formControlName="legajoNumber" required maxlength="50" aria-describedby="legajoNumber-hint">
+            <small id="legajoNumber-hint" class="eco-muted">Obligatorio y único en la escuela. {{ optionalRules.legajoNumber.hint }}</small>
             @if (optionalFieldError('legajoNumber')) {
               <small class="eco-field-error" role="alert">{{ optionalFieldError('legajoNumber') }}</small>
             }

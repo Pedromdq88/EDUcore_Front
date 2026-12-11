@@ -52,7 +52,7 @@ export class PasswordRecovery implements OnInit {
         Validators.required,
         Validators.email,
         Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-        Validators.maxLength(30)
+        Validators.maxLength(190)
       ]
     });
     this.code = new FormControl<string>('', {

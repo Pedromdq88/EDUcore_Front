@@ -114,7 +114,7 @@ export class TeacherForm implements OnInit {
         Validators.required,
         Validators.email,
         Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-        Validators.maxLength(30)
+        Validators.maxLength(150)
       ]
     });
     this.role = new FormControl<string>('TEACHER', {

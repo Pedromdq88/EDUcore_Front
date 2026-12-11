@@ -54,6 +54,11 @@
       <a class="nav-item" routerLink="/classroom-spaces" routerLinkActive="active-link" (click)="navigate.emit()">
         <span class="material-icons-outlined" aria-hidden="true">forum</span> Espacios de aula
       </a>
+      @if(isDirector){
+        <a class="nav-item" routerLink="/publication-history" routerLinkActive="active-link" (click)="navigate.emit()">
+          <span class="material-icons-outlined" aria-hidden="true">history</span> Historial de publicaciones
+        </a>
+      }
     }
     @if(can('announcements')){
       <a

@@ -17,7 +17,8 @@ export class App {
   mobileMenuOpen = false;
   constructor(public router: Router) { }
   get isLoginPage(): boolean {
-    return this.router.url.startsWith('/login') || this.router.url.startsWith('/change-password');
+    const path = this.router.url.split(/[?#]/, 1)[0];
+    return ['/login', '/forgot-password', '/change-password'].includes(path);
   }
   toggleSidebar(): void {
     if (window.innerWidth < 900)

@@ -1,6 +1,7 @@
+import { UiDialogService } from '../services/ui-dialog/ui-dialog';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, viewChild, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
@@ -46,6 +47,9 @@ interface Board {
   materials: Material[];
 }
 
+interface EditRecord {
+  id: number; postId: string; editedAt: string; editor: string; changes: string;
+}
 interface Delivery {
   studentId: string;
   studentName: string;
@@ -81,6 +85,12 @@ export class ClassroomForum implements OnInit {
   private deliveryRequest = 0;
   readonly role = sessionStorage.getItem('current_user_role');
   readonly spaces = signal<ClassroomSpace[]>([]);
+  readonly roomFilter = signal('');
+  readonly roomChoices = computed(() => Array.from(new Map(
+    this.spaces().map(space => [this.roomKey(space), space])
+  ).values()));
+  readonly filteredSpaces = computed(() => this.spaces().filter(space =>
+    !this.roomFilter() || this.roomKey(space) === this.roomFilter()));
   readonly selected = signal<ClassroomSpace | null>(null);
   readonly board = signal<Board>({ folders: [], materials: [] });
   readonly path = signal<Folder[]>([]);
@@ -88,7 +98,74 @@ export class ClassroomForum implements OnInit {
   readonly folders = computed(() => this.board().folders.filter(folder => folder.parentId === this.folderId()));
   readonly materials = computed(() => this.board().materials.filter(item => item.folderId === this.folderId()));
   readonly material = signal<Material | null>(null);
+  private readonly dialogs = inject(UiDialogService);
+  readonly removed = signal<Array<EditRecord & {
+    snapshot: { kind: Kind; title: string; author: string; body?: string; link?: string; due?: string; file?: string }
+  }>>([]);
+  readonly history = signal<Record<string, { id: number; editedAt: string; editor: string; fields: {label: string; before: string; after: string}[] }[]>>({});
+  readonly historyError = signal('');
+  private loadHistory(space: ClassroomSpace, request: number): void {
+    this.removed.set([]);
+    this.history.set({});
+    this.historyError.set('');
+    if (this.role !== 'DIRECTOR') return;
+    this.http.get<EditRecord[]>(this.spaceUrl(space) + '/edit-history', { headers: getMultiTenantHeaders() }).subscribe({
+      next: records => {
+        if (request !== this.boardRequest) return;
+        const grouped: ReturnType<typeof this.history> = {};
+        const deleted: ReturnType<typeof this.removed> = [];
+        for (const entry of records) {
+          const changes = JSON.parse(entry.changes);
+          if (changes.action === 'DELETE') { deleted.push({ ...entry, snapshot: changes }); continue; }
+          const labels = { title: 'Título', body: 'Texto', link: 'Enlace', due: 'Fecha límite', file: 'Adjunto' };
+          const fields = Object.entries(labels).flatMap(([key, label]) => {
+            const [before, after] = changes[key];
+            return before !== after || (key === 'file' && changes.fileChanged)
+              ? [{ label, before: before || 'Sin valor', after: after || 'Sin valor' }] : [];
+          });
+          (grouped[entry.postId] ??= []).push({ ...entry, fields });
+        }
+        this.removed.set(deleted);
+        this.history.set(grouped);
+      },
+      error: () => { if (request === this.boardRequest) this.historyError.set('No se pudo cargar el historial de edición.'); }
+    });
+  }
+
   readonly deliveries = signal<Delivery[]>([]);
+  readonly deliveryFilter = signal<'all' | 'submitted' | 'late' | 'missing' | 'overdue' | 'review' | 'done'>('all');
+  readonly studentSearch = signal('');
+  readonly replacing = signal(false);
+  readonly sentMessage = signal('');
+  private readonly schoolDay = signal(schoolDate());
+  private readonly destroy = inject(DestroyRef);
+  readonly currentDeliveries = computed(() => {
+    const due = this.material()?.dueDate;
+    return this.deliveries().map(d => d.status === 'PENDING' && due && due < this.schoolDay()
+      ? { ...d, status: 'MISSING' as const } : d);
+  });
+  readonly deliveryGroups = computed(() => {
+    const all = this.currentDeliveries();
+    return {
+      all,
+      submitted: all.filter(d => !!d.submittedAt),
+      late: all.filter(d => d.status === 'LATE'),
+      missing: all.filter(d => d.status === 'PENDING' || d.status === 'MISSING'),
+      overdue: all.filter(d => d.status === 'MISSING'),
+      review: all.filter(d => !!d.submittedAt && !d.reviewedAt),
+      done: all.filter(d => !!d.reviewedAt)
+    };
+  });
+  readonly filterOptions = [
+    { key: 'all', label: 'Todos' }, { key: 'submitted', label: 'Entregaron' }, { key: 'missing', label: 'Sin entrega' },
+    { key: 'overdue', label: 'Vencidas sin entregar' }, { key: 'late', label: 'Fuera de plazo' }, { key: 'review', label: 'Por corregir' }, { key: 'done', label: 'Corregidos' }
+  ] as const;
+  readonly visibleDeliveries = computed(() => {
+    if (this.role !== 'TEACHER') return this.currentDeliveries();
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const query = normalize(this.studentSearch().trim());
+    return this.deliveryGroups()[this.deliveryFilter()].filter(d => normalize(d.studentName).includes(query));
+  });
   readonly deliveryLoading = signal(false);
   readonly reviewing = signal<Delivery | null>(null);
   readonly loading = signal(true);
@@ -108,6 +185,7 @@ export class ClassroomForum implements OnInit {
   readonly folderForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(100)] })
   });
+  readonly editingTask = signal<Material | null>(null);
   readonly editor = new FormGroup({
     kind: new FormControl<Kind>('TASK', {
       nonNullable: true, validators: [Validators.required, Validators.pattern(/^(TASK|NOTICE|CONTENT)$/)]
@@ -122,8 +200,8 @@ export class ClassroomForum implements OnInit {
   }, { validators: group => {
     const { kind, dueDate, body, resourceUrl, file } = group.getRawValue();
     if (kind === 'TASK' && dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)
-      || dueDate < schoolDate() || dueDate > '2100-12-31')) return { dueDate: true };
-    return body.trim() || resourceUrl.trim() || file ? null : { material: true };
+      || (dueDate < schoolDate() && dueDate !== this.editingTask()?.dueDate) || dueDate > '2100-12-31')) return { dueDate: true };
+    return body.trim() || resourceUrl.trim() || file || this.editingTask()?.fileName ? null : { material: true };
   } });
   readonly submission = new FormGroup({
     body: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(8000)] }),
@@ -141,7 +219,29 @@ export class ClassroomForum implements OnInit {
     return grade != null || feedback.trim() ? null : { review: true };
   } });
 
+  roomKey(space: ClassroomSpace): string {
+    return [space.classroomId, space.shift, space.academicYear].join('/');
+  }
+
+  filterRoom(key: string): void {
+    this.roomFilter.set(key);
+    const options = this.filteredSpaces();
+    if (key && options.length && !options.includes(this.selected()!)) this.select(options[0]);
+  }
+
+  applyDeliveryFilter(key: string): void {
+    const option = this.filterOptions.find(o => o.key === key);
+    if (option) this.deliveryFilter.set(option.key);
+  }
+
+  refreshRoster(): void {
+    const task = this.material();
+    if (task && !this.busy() && !this.deliveryLoading()) this.loadDeliveries(task);
+  }
+
   ngOnInit(): void {
+    const timer = window.setInterval(() => this.schoolDay.set(schoolDate()), 60000);
+    this.destroy.onDestroy(() => window.clearInterval(timer));
     this.http.get<ClassroomSpace[]>(this.url, { headers: getMultiTenantHeaders() })
       .pipe(finalize(() => this.loading.set(false))).subscribe({
         next: spaces => {
@@ -181,6 +281,10 @@ export class ClassroomForum implements OnInit {
     this.error.set('');
     this.editorMode.set(null);
     this.material.set(item);
+    this.deliveryFilter.set('all');
+    this.studentSearch.set('');
+    this.replacing.set(false);
+    this.sentMessage.set('');
     this.reviewing.set(null);
     this.submission.reset();
     this.loadDeliveries(item);
@@ -188,9 +292,34 @@ export class ClassroomForum implements OnInit {
 
   openEditor(mode: 'folder' | 'material'): void {
     this.error.set('');
+    this.editingTask.set(null);
     this.folderForm.reset();
     this.editor.reset();
     this.editorMode.set(mode);
+  }
+
+  editTask(item: Material): void {
+    this.navigate(this.path());
+    this.openEditor('material');
+    this.editingTask.set(item);
+    this.editor.patchValue({ kind: item.kind, title: item.title, body: item.body,
+      resourceUrl: item.resourceUrl ?? '', dueDate: item.dueDate ?? '' });
+  }
+
+  async deleteTask(item: Material): Promise<void> {
+    const space = this.selected();
+    const url = this.materialUrl();
+    if (!url || !space?.canPublish || this.busy() || this.material()?.id !== item.id) return;
+    const accepted = await this.dialogs.confirm(
+      '«' + item.title + '» dejará de estar disponible para el aula. Dirección conservará un registro de la eliminación.',
+      item.kind === 'NOTICE' ? 'Eliminar aviso' : 'Eliminar tarea', true, 'Sí, eliminar');
+    if (!accepted || this.busy() || this.selected() !== space || this.materialUrl() !== url) return;
+    this.busy.set(true);
+    this.http.delete<void>(url, { headers: getMultiTenantHeaders() })
+      .pipe(finalize(() => this.busy.set(false))).subscribe({
+        next: () => { this.material.set(null); this.loadBoard(space); },
+        error: e => void this.dialogs.notify(apiErrorMessage(e, 'No se pudo eliminar la publicación'), 'No se pudo eliminar')
+      });
   }
 
   createFolder(): void {
@@ -228,11 +357,41 @@ export class ClassroomForum implements OnInit {
       dueDate: values.kind === 'TASK' && dueDate ? dueDate : null }, file);
     this.busy.set(true);
     this.error.set('');
-    this.http.post<void>(this.spaceUrl(space) + '/materials', data, { headers: getMultiTenantHeaders().delete('Content-Type') })
+    const editing = this.editingTask();
+    const url = this.spaceUrl(space) + '/materials' + (editing ? '/' + encodeURIComponent(editing.id) : '');
+    this.http.request<void>(editing ? 'PUT' : 'POST', url, { body: data, headers: getMultiTenantHeaders().delete('Content-Type') })
       .pipe(finalize(() => this.busy.set(false))).subscribe({
         next: () => { this.editorMode.set(null); this.loadBoard(space); },
         error: e => this.report(e, 'No se pudo publicar')
       });
+  }
+
+  readonly dialogDelivery = signal<Delivery | null>(null);
+  private readonly deliveryDialog = viewChild<ElementRef<HTMLDialogElement>>('deliveryDialog');
+
+  openDeliveryDialog(delivery: Delivery): void {
+    if (this.busy()) return;
+    this.error.set('');
+    this.dialogDelivery.set(delivery);
+    if (this.role === 'TEACHER') this.startReview(delivery);
+    else this.replaceDelivery(delivery);
+    this.deliveryDialog()?.nativeElement.showModal();
+  }
+
+  cancelDeliveryDialog(event: Event): void {
+    if (this.busy()) event.preventDefault();
+  }
+
+  clearDeliveryDialog(): void {
+    this.dialogDelivery.set(null);
+    this.reviewing.set(null);
+    this.replacing.set(false);
+  }
+
+  replaceDelivery(delivery: Delivery): void {
+    this.submission.reset({ body: delivery.body ?? '', file: null });
+    this.replacing.set(true);
+    this.sentMessage.set('');
   }
 
   submit(): void {
@@ -248,7 +407,13 @@ export class ClassroomForum implements OnInit {
       headers: getMultiTenantHeaders().delete('Content-Type')
     })
       .pipe(finalize(() => this.busy.set(false))).subscribe({
-        next: () => { this.submission.reset(); this.loadDeliveries(item); },
+        next: () => {
+          this.submission.reset();
+          this.replacing.set(false);
+          this.deliveryDialog()?.nativeElement.close();
+          this.sentMessage.set('Tu entrega quedó guardada.');
+          this.loadDeliveries(item);
+        },
         error: e => this.report(e, 'No se pudo guardar la entrega')
       });
   }
@@ -270,7 +435,7 @@ export class ClassroomForum implements OnInit {
     this.error.set('');
     this.http.put<void>(target + '/submissions/' + encodeURIComponent(delivery.studentId) + '/review',
       this.review.getRawValue(), { headers: getMultiTenantHeaders() }).pipe(finalize(() => this.busy.set(false))).subscribe({
-        next: () => { this.reviewing.set(null); this.loadDeliveries(item); },
+        next: () => { this.deliveryDialog()?.nativeElement.close(); this.reviewing.set(null); this.loadDeliveries(item); },
         error: e => this.report(e, 'No se pudo guardar la corrección')
       });
   }
@@ -295,6 +460,7 @@ export class ClassroomForum implements OnInit {
 
   private loadBoard(space: ClassroomSpace): void {
     const request = ++this.boardRequest;
+    this.loadHistory(space, request);
     this.loadingBoard.set(true);
     this.http.get<Board>(this.spaceUrl(space) + '/board', { headers: getMultiTenantHeaders() }).subscribe({
       next: board => {

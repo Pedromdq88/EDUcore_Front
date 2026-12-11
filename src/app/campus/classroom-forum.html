@@ -1,4 +1,4 @@
-<main class="view-wrapper campus">
+<div class="view-wrapper campus">
   <h2 class="view-title">Espacios de aula</h2>
   @if (loading()) {
     <p role="status">Cargando materias…</p>
@@ -9,7 +9,15 @@
     @if (spaces().length) {
       <nav class="eco-card spaces" aria-label="Aulas y materias">
         <h3 class="spaces-title">Materias</h3>
-        @for (space of spaces(); track space.classroomId + space.subjectId) {
+        <label class="form-label">Filtrar por aula y turno
+          <select class="form-input" #roomSelect [value]="roomFilter()" [disabled]="busy()" (change)="filterRoom(roomSelect.value)">
+            <option value="">Todas las aulas</option>
+            @for (room of roomChoices(); track roomKey(room)) {
+              <option [value]="roomKey(room)">{{room.classroomName}} · {{shifts[room.shift]}} · {{room.academicYear}}</option>
+            }
+          </select>
+        </label>
+        @for (space of filteredSpaces(); track roomKey(space) + space.subjectId) {
           <button type="button" class="space" [disabled]="busy()" [attr.aria-pressed]="selected() === space"
                   (click)="select(space)">
             <strong>{{space.subjectName}}</strong>
@@ -24,6 +32,32 @@
           <h3>{{space.subjectName}}</h3>
           <p>{{space.classroomName}} · {{shifts[space.shift]}} · {{space.academicYear}}</p>
         </header>
+        @if (role === 'DIRECTOR' && removed().length) {
+          <details class="edit-history">
+            <summary>Publicaciones eliminadas ({{removed().length}})</summary>
+            @for (record of removed(); track record.id) {
+              @let post = record.snapshot;
+              <article>
+                <strong>{{kinds[post.kind]}} · {{post.title}}</strong>
+                <p>Eliminó {{record.editor}} · {{record.editedAt | date:'dd/MM/yyyy HH:mm:ss':'-0300'}}</p>
+                <details>
+                  <summary>Ver contenido y cambios anteriores</summary>
+                  <p>Publicó {{post.author}}</p>
+                  @if (post.body) { <p class="written">{{post.body}}</p> }
+                  @if (post.link) { <p>Enlace · {{post.link}}</p> }
+                  @if (post.due) { <p>Fecha límite · {{post.due | date:'dd/MM/yyyy'}}</p> }
+                  @if (post.file) { <p>Archivo · {{post.file}}</p> }
+                  @for (edit of history()[record.postId] || []; track edit.id) {
+                    <p>Editó {{edit.editor}} · {{edit.editedAt | date:'dd/MM/yyyy HH:mm':'-0300'}}</p>
+                    @for (field of edit.fields; track field.label) {
+                      <dl><dt>{{field.label}}</dt><dd><b>Antes</b>{{field.before}}</dd><dd><b>Después</b>{{field.after}}</dd></dl>
+                    }
+                  }
+                </details>
+              </article>
+            }
+          </details>
+        }
         <nav class="crumbs" aria-label="Ruta de carpetas">
           <button type="button" [disabled]="busy()" (click)="navigate([])">Inicio</button>
           @for (folder of path(); track folder.id; let index = $index) {
@@ -34,14 +68,33 @@
         @if (error()) {
           <p class="eco-error" role="alert">{{error()}}</p>
         }
+        @if (historyError()) { <p class="eco-error" role="alert">{{historyError()}}</p> }
         @if (material(); as item) {
           <article class="content">
             <button type="button" class="btn-secondary back" [disabled]="busy()" (click)="navigate(path())">← Volver a la carpeta</button>
             <div>
               <span class="tag" [attr.data-kind]="item.kind">{{kinds[item.kind]}}</span>
               <h4>{{item.title}}</h4>
+              @if (history()[item.id]; as edits) {
+                <details class="edit-history">
+                  <summary>Publicación editada · Ver historial ({{edits.length}})</summary>
+                  @for (edit of edits; track edit.id) {
+                    <article><strong>{{edit.editor}}</strong> · {{edit.editedAt | date:'dd/MM/yyyy HH:mm':'-0300'}}
+                      @for (field of edit.fields; track field.label) {
+                        <dl><dt>{{field.label}}</dt><dd><b>Antes</b>{{field.before}}</dd><dd><b>Después</b>{{field.after}}</dd></dl>
+                      }
+                    </article>
+                  }
+                </details>
+              }
               <p class="eco-muted">{{item.authorName}} · {{item.createdAt | date:'dd/MM/yyyy HH:mm':'-0300'}}</p>
             </div>
+            @if (space.canPublish && (item.kind === 'TASK' || item.kind === 'NOTICE')) {
+              <div class="actions">
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="editTask(item)">{{item.kind === 'NOTICE' ? 'Editar aviso' : 'Editar tarea'}}</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="deleteTask(item)">{{item.kind === 'NOTICE' ? 'Eliminar aviso' : 'Eliminar tarea'}}</button>
+              </div>
+            }
             @if (item.dueDate) {
               <p class="deadline"><strong>Fecha límite</strong> {{item.dueDate | date:'dd/MM/yyyy'}} a las 23:59</p>
             }
@@ -66,7 +119,40 @@
                 } @else if (!deliveries().length) {
                   <p class="eco-empty">No hay alumnos matriculados para mostrar.</p>
                 }
-                @for (delivery of deliveries(); track delivery.studentId) {
+                @if (sentMessage()) { <p class="delivery-success" role="status">{{sentMessage()}}</p> }
+                @if (role === 'TEACHER' && deliveries().length) {
+                  <div class="roster-tools">
+                    @if (deliveryGroups().overdue.length) {
+                      <p class="overdue-notice" role="status">Venció el plazo. Alumnos sin entrega: <strong>{{deliveryGroups().overdue.length}}</strong>.</p>
+                    }
+                    <button type="button" class="btn-secondary refresh-roster" [disabled]="busy() || !!reviewing()" (click)="refreshRoster()">Actualizar lista</button>
+                    <div class="roster-filters" role="group" aria-label="Filtrar entregas">
+                      @for (option of filterOptions.slice(0, 3); track option.key) {
+                        <button type="button" [attr.aria-pressed]="deliveryFilter() === option.key"
+                                (click)="deliveryFilter.set(option.key)"><strong>{{deliveryGroups()[option.key].length}}</strong>{{option.label}}</button>
+                      }
+                    </div>
+                    <div class="refine" role="group" aria-label="Plazos y correcciones">
+                      @for (option of filterOptions.slice(3); track option.key) {
+                        <button type="button" [attr.aria-pressed]="deliveryFilter() === option.key"
+                          (click)="deliveryFilter.set(deliveryFilter() === option.key ? 'all' : option.key)">
+                          {{option.label}} <b>{{deliveryGroups()[option.key].length}}</b>
+                        </button>
+                      }
+                    </div>
+                    <label class="form-label">Buscar alumno
+                      <input type="search" class="form-input" placeholder="Nombre o apellido" #search [value]="studentSearch()" (input)="studentSearch.set(search.value)">
+                    </label>
+                    <div class="results">
+                      <span role="status">{{visibleDeliveries().length}} de {{deliveryGroups().all.length}} estudiantes</span>
+                      @if (studentSearch() || deliveryFilter() !== 'all') {
+                        <button type="button" (click)="studentSearch.set(''); deliveryFilter.set('all')">Limpiar filtros</button>
+                      }
+                    </div>
+                  </div>
+                  @if (!visibleDeliveries().length) { <p class="eco-empty" role="status">No hay alumnos para esta búsqueda y filtro.</p> }
+                }
+                @for (delivery of visibleDeliveries(); track delivery.studentId) {
                   <article class="delivery">
                     <header class="delivery-title">
                       @if (role !== 'STUDENT') {
@@ -94,46 +180,13 @@
                       </div>
                     }
                     @if (role === 'TEACHER' && delivery.submittedAt) {
-                      @if (reviewing()?.studentId === delivery.studentId) {
-                        <form [formGroup]="review" (ngSubmit)="saveReview()" novalidate>
-                          <label class="form-label">Nota opcional
-                            <input class="form-input mark" type="number" min="0" max="10" step="0.01" formControlName="grade">
-                          </label>
-                          <label class="form-label">Comentario
-                            <textarea class="form-input" formControlName="feedback" rows="3" maxlength="4000"></textarea>
-                          </label>
-                          @if (review.invalid && review.touched) {
-                            <p class="eco-field-error" role="alert">Agregá un comentario o una nota de 0 a 10 con hasta dos decimales.</p>
-                          }
-                          <div class="actions">
-                            <button type="submit" class="btn-primary" [disabled]="busy()">Guardar corrección</button>
-                            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="reviewing.set(null)">Cancelar</button>
-                          </div>
-                        </form>
-                      } @else {
-                        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="startReview(delivery)">
-                          {{delivery.reviewedAt ? 'Editar corrección' : 'Corregir'}}
-                        </button>
-                      }
+                      <button type="button" class="btn-secondary" (click)="openDeliveryDialog(delivery)" [disabled]="busy()">{{delivery.reviewedAt ? 'Editar corrección' : 'Corregir'}}</button>
                     }
                     @if (role === 'STUDENT' && !delivery.reviewedAt) {
-                      <form [formGroup]="submission" (ngSubmit)="submit()" novalidate>
-                        @if (delivery.submittedAt) {
-                          <p>Podés reemplazar el texto y el archivo de esta entrega hasta que se corrija.</p>
-                        } @else if (delivery.status === 'MISSING') {
-                          <p>Podés entregar ahora. Se registrará fuera de tiempo.</p>
-                        }
-                        <label class="form-label">Texto de la entrega
-                          <textarea class="form-input" formControlName="body" rows="4" maxlength="8000"></textarea>
-                        </label>
-                        <label class="form-label">Archivo de la entrega · hasta 5 MB
-                          <input class="form-input" type="file" [accept]="attachmentTypes" (change)="pickFile(submission.controls.file, $event)">
-                        </label>
-                        @if (submission.invalid && submission.touched) {
-                          <p class="eco-field-error" role="alert">Agregá un texto o un archivo compatible de hasta 5 MB.</p>
-                        }
-                        <button type="submit" class="btn-primary" [disabled]="busy()">{{delivery.submittedAt ? 'Reemplazar entrega' : 'Entregar tarea'}}</button>
-                      </form>
+                      @if (delivery.status === 'MISSING') {
+                        <p>Podés entregar ahora. Se registrará fuera de tiempo.</p>
+                      }
+                      <button type="button" class="btn-primary" (click)="openDeliveryDialog(delivery)" [disabled]="busy()">{{delivery.submittedAt ? 'Modificar mi entrega' : 'Preparar entrega'}}</button>
                     }
                   </article>
                 }
@@ -148,7 +201,8 @@
             @if (space.canPublish && !editorMode()) {
               <div class="actions">
                 <button type="button" class="btn-secondary" (click)="openEditor('folder')">+ Nueva carpeta</button>
-                <button type="button" class="btn-primary" (click)="openEditor('material')">+ Publicar</button>
+                <button type="button" class="btn-secondary" (click)="openEditor('material'); editor.controls.kind.setValue('NOTICE')">Nuevo aviso</button>
+                <button type="button" class="btn-primary" (click)="openEditor('material')">Publicar tarea</button>
               </div>
             }
           </header>
@@ -167,6 +221,7 @@
             </form>
           } @else if (editorMode() === 'material') {
             <form class="editor" [formGroup]="editor" (ngSubmit)="publish()" novalidate>
+              @if (!editingTask()) {
               <label class="form-label">Tipo de publicación
                 <select class="form-input" formControlName="kind">
                   <option value="TASK">Tarea</option>
@@ -174,6 +229,7 @@
                   <option value="CONTENT">Material</option>
                 </select>
               </label>
+              }
               <label class="form-label">Título
                 <input class="form-input" formControlName="title" maxlength="150">
               </label>
@@ -188,14 +244,14 @@
               </label>
               @if (editor.controls.kind.value === 'TASK') {
                 <label class="form-label">Fecha límite opcional
-                  <input class="form-input" type="date" formControlName="dueDate" [attr.min]="today()" max="2100-12-31">
+                  <input class="form-input" type="date" formControlName="dueDate" [attr.min]="editingTask() ? null : today()" max="2100-12-31">
                 </label>
               }
               @if (editor.invalid && editor.touched) {
                 <p class="eco-field-error" role="alert">Completá el título y agregá texto, un enlace válido o un archivo compatible. Revisá la fecha si la ingresaste.</p>
               }
               <div class="actions">
-                <button type="submit" class="btn-primary" [disabled]="busy()">{{busy() ? 'Publicando…' : 'Publicar'}}</button>
+                <button type="submit" class="btn-primary" [disabled]="busy()">{{editingTask() ? 'Guardar cambios' : 'Publicar'}}</button>
                 <button type="button" class="btn-secondary" [disabled]="busy()" (click)="editorMode.set(null)">Cancelar</button>
               </div>
             </form>
@@ -209,9 +265,11 @@
               </button>
             }
             @for (item of materials(); track item.id) {
-              <button type="button" class="tile" [disabled]="busy()" (click)="openMaterial(item)">
+              <button type="button" class="tile" [attr.data-publication]="item.kind" [disabled]="busy()" (click)="openMaterial(item)">
                 <span class="tag" [attr.data-kind]="item.kind">{{kinds[item.kind]}}</span>
                 <strong>{{item.title}}</strong>
+                @if (history()[item.id]) { <span class="edit-chip">Editada</span> }
+                <span class="eco-muted">{{item.authorName}} · {{item.createdAt | date:'dd/MM/yyyy':'-0300'}}</span>
                 @if (item.dueDate) {
                   <span class="eco-muted">Vence el {{item.dueDate | date:'dd/MM/yyyy'}}</span>
                 }
@@ -230,4 +288,53 @@
       <p class="eco-empty">Elegí una materia para ver su contenido.</p>
     }
   </div>
-</main>
+</div>
+
+<dialog #deliveryDialog class="task-dialog" aria-labelledby="task-dialog-title" (cancel)="cancelDeliveryDialog($event)" (close)="clearDeliveryDialog()">
+  @if (dialogDelivery(); as delivery) {
+    <header>
+      <div>
+        <p>{{material()?.title}}</p>
+        <h2 id="task-dialog-title">{{role === 'TEACHER' ? 'Corrección de ' + delivery.studentName : 'Mi entrega'}}</h2>
+      </div>
+      <button type="button" class="dialog-close" aria-label="Cerrar" [disabled]="busy()" (click)="deliveryDialog.close()">×</button>
+    </header>
+    <div class="dialog-body">
+      @if (error()) { <p class="eco-error" role="alert">{{error()}}</p> }
+      @if (role === 'TEACHER') {
+        <section class="work-preview">
+          <strong>Trabajo entregado</strong>
+          @if (delivery.body) { <p class="written">{{delivery.body}}</p> }
+          @if (delivery.fileName) {
+            <button type="button" class="btn-secondary file-button" (click)="download(delivery.fileName, delivery)">Descargar {{delivery.fileName}}</button>
+          }
+        </section>
+        <form [formGroup]="review" (ngSubmit)="saveReview()" novalidate>
+          <label class="form-label">Nota opcional (0 a 10)
+            <input class="form-input mark" type="number" min="0" max="10" step="0.01" formControlName="grade">
+          </label>
+          <label class="form-label">Comentario para el alumno
+            <textarea class="form-input" formControlName="feedback" rows="4" maxlength="4000"></textarea>
+          </label>
+          @if (review.invalid && review.touched) { <p class="eco-field-error" role="alert">Agregá un comentario o una nota de 0 a 10 con hasta dos decimales.</p> }
+          <footer><button type="button" class="btn-secondary" [disabled]="busy()" (click)="deliveryDialog.close()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="busy()">Guardar corrección</button></footer>
+        </form>
+      } @else {
+        <form [formGroup]="submission" (ngSubmit)="submit()" novalidate>
+          <p>{{delivery.submittedAt ? 'Al guardar se reemplaza la entrega anterior. Volvé a adjuntar el archivo si querés conservarlo.' : 'Podés entregar un texto, un archivo o ambos.'}}</p>
+          @if (delivery.status === 'MISSING') { <p class="overdue-notice">La entrega quedará registrada fuera de tiempo.</p> }
+          <label class="form-label">Texto de la entrega
+            <textarea class="form-input" formControlName="body" rows="5" maxlength="8000"></textarea>
+          </label>
+          <label class="form-label">Adjuntar archivo · hasta 5 MB
+            <input class="form-input" type="file" [accept]="attachmentTypes" (change)="pickFile(submission.controls.file, $event)">
+          </label>
+          @if (submission.invalid && submission.touched) { <p class="eco-field-error" role="alert">Agregá texto o un archivo de formato compatible de hasta 5 MB.</p> }
+          <footer><button type="button" class="btn-secondary" [disabled]="busy()" (click)="deliveryDialog.close()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="busy()">{{delivery.submittedAt ? 'Guardar nueva entrega' : 'Entregar tarea'}}</button></footer>
+        </form>
+      }
+    </div>
+  }
+</dialog>

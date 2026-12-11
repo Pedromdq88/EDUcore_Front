@@ -27,10 +27,13 @@ describe('Attendance', () => {
       const ui = fixture.componentInstance;
       ui.openDay(date);
       http.expectOne(r => r.url === '/api/v1/attendance/day' && r.method === 'GET').flush({
-        revision: 0, students: [{ id: 'student-a', name: 'Ana' }, { id: 'student-b', name: 'Bruno' }], marks: []
+        revision: 0, students: [{ id: 'student-a', name: 'Ana' }, { id: 'student-b', name: 'Bruno' }], marks: [],
+        registeredElsewhere: [{ id: 'transferred', name: 'Carla' }]
       });
       fixture.detectChanges();
       const page: HTMLElement = fixture.nativeElement;
+      expect(page.textContent).toContain('Ya tienen asistencia en otro curso');
+      expect(page.textContent).toContain('Carla');
       page.querySelector<HTMLButtonElement>('.student-row button[data-units="1"]')?.click();
       page.querySelector<HTMLButtonElement>('.present-all')?.click();
       page.querySelector<HTMLButtonElement>('.save-list button')?.click();

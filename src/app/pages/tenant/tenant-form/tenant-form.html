@@ -197,7 +197,7 @@
       </div>
       <div>
         <label class="form-label">Email Institucional</label>
-        <input type="email" formControlName="email" maxlength="30" class="form-input">
+        <input type="email" formControlName="email" maxlength="150" class="form-input">
         @if (email.hasError('required') && email.touched) {
           <small class="eco-field-error" role="alert">El campo correo es obligatorio.</small>
         }

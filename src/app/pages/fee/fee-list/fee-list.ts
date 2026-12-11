@@ -139,7 +139,7 @@ export class FeeList implements OnInit {
         Validators.required,
         Validators.email,
         Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-        Validators.maxLength(30)
+        Validators.maxLength(150)
       ]
     });
     this.feeQueryEmail = new FormControl('', {
@@ -148,7 +148,7 @@ export class FeeList implements OnInit {
         Validators.required,
         Validators.email,
         Validators.pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-        Validators.maxLength(30)
+        Validators.maxLength(150)
       ]
     });
     this.receiptVerificationCode = new FormControl('', {

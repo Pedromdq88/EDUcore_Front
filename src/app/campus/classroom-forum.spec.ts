@@ -1,3 +1,4 @@
+import { UiDialogService } from '../services/ui-dialog/ui-dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -27,6 +28,66 @@ describe('ClassroomForum', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
+  it('muestra a Dirección las eliminaciones aunque la publicación ya no esté en el aula', () => {
+    sessionStorage.setItem('current_user_role', 'DIRECTOR');
+    const fixture = TestBed.createComponent(ClassroomForum);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(collection).flush([space]);
+    http.expectOne(prefix + '/board').flush({ folders: [], materials: [] });
+    http.expectOne(prefix + '/edit-history').flush([{ id: 8, postId: task.id, editor: 'Ana Pérez',
+      editedAt: task.createdAt, changes: JSON.stringify({ ...task, action: 'DELETE', author: task.authorName }) }]);
+    fixture.detectChanges();
+    const view = fixture.nativeElement.textContent;
+    expect(view).toContain('Publicaciones eliminadas (1)');
+    expect(view).toContain('Fracciones');
+    expect(view).toContain('Eliminó Ana Pérez');
+  });
+
+  it('cancelar la ventana evita el borrado', async () => {
+    sessionStorage.setItem('current_user_role', 'TEACHER');
+    const forum = TestBed.createComponent(ClassroomForum).componentInstance;
+    const dialogs = TestBed.inject(UiDialogService);
+    forum.selected.set({ ...space, canPublish: true, shift: 'MANANA' });
+    const item = { ...task, kind: 'TASK' as const };
+    forum.material.set(item);
+    const pending = forum.deleteTask(item);
+    expect(dialogs.current()?.critical).toBe(true);
+    dialogs.answer(false);
+    await pending;
+    expect(forum.material()).toEqual(item);
+  });
+  it('separa alumnos sin entrega, trabajos por corregir y corregidos', () => {
+    sessionStorage.setItem('current_user_role', 'TEACHER');
+    const forum = TestBed.createComponent(ClassroomForum).componentInstance;
+    const base = { body: null, fileName: null, grade: null, feedback: null, submittedAt: null, reviewedAt: null };
+    forum.deliveries.set([
+      { ...base, studentId: '1', studentName: 'Ana Pérez', status: 'PENDING' },
+      { ...base, studentId: '2', studentName: 'Luis', status: 'MISSING' },
+      { ...base, studentId: '3', studentName: 'José', status: 'LATE', submittedAt: '2026-12-01' },
+      { ...base, studentId: '4', studentName: 'Luz', status: 'SUBMITTED', submittedAt: '2026-12-01', reviewedAt: '2026-12-02' }
+    ]);
+    expect(forum.deliveryGroups().missing.length).toBe(2);
+    expect(forum.deliveryGroups().overdue.map(d => d.studentId)).toEqual(['2']);
+    forum.material.set({ ...task, kind: 'TASK', dueDate: '2000-01-01' });
+    expect(forum.deliveryGroups().overdue.map(d => d.studentId)).toEqual(['1', '2']);
+    expect(forum.deliveryGroups().done.length).toBe(1);
+    forum.deliveryFilter.set('review');
+    forum.studentSearch.set('jose');
+    expect(forum.visibleDeliveries().map(d => d.studentId)).toEqual(['3']);
+  });
+
+  it('filtra las materias por aula y turno', () => {
+    const forum = TestBed.createComponent(ClassroomForum).componentInstance;
+    const tarde = { ...space, classroomId: 'otro', shift: 'TARDE' };
+    forum.spaces.set([space, { ...space, subjectId: 'lengua' }, tarde]);
+    expect(forum.roomChoices().length).toBe(2);
+    forum.filterRoom(forum.roomKey(tarde));
+    TestBed.inject(HttpTestingController).expectOne(collection + '/2026/otro/math/board').flush({ folders: [], materials: [] });
+    expect(forum.filteredSpaces()).toEqual([tarde]);
+    expect(forum.selected()).toEqual(tarde);
+  });
+
   it('abre una tarea dentro de una carpeta y permite enviar después de la fecha límite', () => {
     sessionStorage.setItem('current_user_role', 'STUDENT');
     const fixture = TestBed.createComponent(ClassroomForum);
@@ -47,6 +108,14 @@ describe('ClassroomForum', () => {
     expect(view.textContent).toContain('No entregada');
     expect(view.textContent).toContain('Se registrará fuera de tiempo.');
 
+    const dialog = view.querySelector('dialog')!;
+    // jsdom omite los métodos nativos de HTMLDialogElement.
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
+    findButton('Preparar entrega')!.click();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain('Mi entrega');
     fixture.componentInstance.submission.controls.body.setValue('Ejercicio resuelto');
     fixture.componentInstance.submit();
     const sent = http.expectOne(prefix + '/materials/exercise/submission');
@@ -56,6 +125,7 @@ describe('ClassroomForum', () => {
     sent.flush(null, { status: 204, statusText: 'No Content' });
     http.expectOne(prefix + '/materials/exercise/submissions').flush([{ studentId: 'student', status: 'LATE' }]);
     fixture.detectChanges();
+    expect(dialog.open).toBe(false);
     expect(view.textContent).toContain('Entregada fuera de tiempo');
   });
 });

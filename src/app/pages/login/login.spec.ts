@@ -13,6 +13,20 @@ describe('Login', () => {
     const fixture = TestBed.createComponent(Login);
     expect(fixture.componentInstance).toBeTruthy();
   });
+  it('permite ingresar con correos institucionales de más de 30 caracteres', () => {
+    const fixture = TestBed.createComponent(Login);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/public/institutions').flush([{id: 'school'}]);
+    const login = fixture.componentInstance;
+    login.email.setValue('administracion.primaria@onceunidos.example');
+    login.password.setValue('clave');
+    fixture.detectChanges();
+
+    const submit = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    http.verify();
+  });
   it('permite alternar entre DNI y correo desde el acceso debajo del formulario', () => {
     const fixture = TestBed.createComponent(Login);
     const http = TestBed.inject(HttpTestingController);

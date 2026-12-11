@@ -12,7 +12,7 @@
       <span class="material-icons-outlined">event_note</span>Calendario escolar
     </button>
     <button type="button" (click)="section='rooms'; roomView='week'" [class.active]="section==='rooms'">
-      <span class="material-icons-outlined">meeting_room</span>Calendario de aulas
+      <span class="material-icons-outlined">meeting_room</span>{{canEdit ? 'Calendario de aulas' : isTutor ? 'Horarios de mis alumnos' : 'Mi horario semanal'}}
     </button>
     @if(campus){
       <a class="btn-secondary" routerLink="/attendance">Asistencia</a>
@@ -71,6 +71,18 @@
       <p class="eco-error">{{error}}</p>
     }
     @if(roomView==='week'){
+      @if(canEdit && unlinkedSchedules.length){
+        <details class="schedule-note">
+          <summary>Horarios sin vincular ({{unlinkedSchedules.length}})</summary>
+          <p>Elegí la materia y el docente para que aparezcan en su calendario.</p>
+          @for(s of unlinkedSchedules; track s.id){
+            <button type="button" class="btn-secondary" (click)="openSchedule(s)">Vincular · {{roomName(s.classroomId)}} · {{s.subject}} · {{s.teacherName}} · {{roomDays[s.dayOfWeek-1]}} {{s.startTime.slice(0,5)}}</button>
+          }
+        </details>
+      }
+      @if(schedulesReady && nextWeekOffset !== null){
+        <button type="button" class="btn-secondary" (click)="weekOffset=nextWeekOffset ?? weekOffset">Ir a la próxima semana con horarios</button>
+      }
       <div class="week-scroll">
         <div class="week-grid">
           @for(col of roomWeek;track col.day){
@@ -91,7 +103,7 @@
                   } @else {<span>{{item.subject}}</span>}
                   <small>{{roomName(item.classroomId)}}</small>
                   <small>{{item.teacherName}}</small>
-                  @if(canEdit){
+                  @if(canEdit && col.date >= today){
                     <div class="event-actions">
                       <button type="button" (click)="editOne(item, col.date)" title="Cambiar solo esta clase" aria-label="Cambiar solo esta clase">
                         <span class="material-icons-outlined">event_repeat</span>
@@ -99,7 +111,7 @@
                       <button type="button" (click)="openSchedule(item)" title="Editar horario">
                         <span class="material-icons-outlined">edit</span>
                       </button>
-                      <button type="button" (click)="removeSchedule(item.id)" title="Eliminar horario">
+                      <button type="button" (click)="removeSchedule(item.id)" title="Dar de baja el horario">
                         <span class="material-icons-outlined">delete</span>
                       </button>
                     </div>
@@ -297,44 +309,28 @@
             <small class="eco-field-error">Campo obligatorio</small>
           }
         </label>
-        @if(campus){
-          <label class="form-label">Materia y docente
-            <select class="form-input" [formControl]="lessonChoice" (change)="setLesson()" required>
-              <option value="">{{selectingLesson ? 'Cargando asignaciones…' : 'Elegí una asignación'}}</option>
-              @if(keepLegacy){<option value="legacy">{{legacyLabel}} (horario existente)</option>}
-              @for(option of lessonOptions(); track option.subjectId + option.teacherId){
-                <option [value]="option.subjectId + '/' + option.teacherId">{{option.subject}} · {{option.teacherName}}</option>
-              }
-            </select>
-          </label>
-          @if(!selectingLesson && !lessonOptions().length && !keepLegacy){
-            <p class="eco-muted">Asigná un docente a este curso con una materia del gestor para cargar su horario.</p>
-          }
-        } @else {
-        <label class="form-label">Materia / Actividad
-          <input name="subject" class="form-input" formControlName="subject" maxlength="255" required>
-          @if (subject.hasError('spaces') && subject.touched) {
-            <small class="eco-field-error" role="alert">Este campo no puede contener solo espacios.</small>
-          }
-          @if(subject.hasError('required') && subject.touched) {
-            <small class="eco-field-error">Campo obligatorio</small>
-          }
-          @if(subject.hasError('maxlength') && subject.touched) {
-            <small class="eco-field-error">Máximo 255 caracteres.</small>
-          }
+        <label class="form-label">Materia
+          <select class="form-input" [formControl]="subjectChoice" (change)="changeSubject()" required>
+            <option value="">{{selectingLesson ? 'Cargando materias…' : 'Elegí una materia'}}</option>
+            @for (subjectOption of availableSubjects; track subjectOption[0]) {
+              <option [value]="subjectOption[0]">{{subjectOption[1]}}</option>
+            }
+          </select>
         </label>
         <label class="form-label">Docente
-          <input name="teacher" class="form-input" formControlName="teacherName" maxlength="255" required>
-          @if (teacherName.hasError('spaces') && teacherName.touched) {
-            <small class="eco-field-error" role="alert">Este campo no puede contener solo espacios.</small>
-          }
-          @if(teacherName.hasError('required') && teacherName.touched) {
-            <small class="eco-field-error">Campo obligatorio</small>
-          }
-          @if(teacherName.hasError('maxlength') && teacherName.touched) {
-            <small class="eco-field-error">Máximo 255 caracteres.</small>
-          }
+          <select class="form-input" [attr.aria-busy]="selectingLesson" [formControl]="teacherChoice" (change)="changeTeacher()" required>
+            <option value="">{{subjectChoice.value ? 'Elegí un docente' : 'Primero elegí la materia'}}</option>
+            @for (teacher of availableTeachers; track teacher.teacherId) {
+              <option [value]="teacher.teacherId">{{teacher.teacherName}}</option>
+            }
+          </select>
         </label>
+        @if(subjectChoice.value && availableTeachers.length===1){<small class="eco-muted">Seleccionamos al único docente asignado a esta materia y aula.</small>}
+        @if(keepLegacy && !lessonChoice.value.includes('/')){
+          <p class="eco-muted">Horario anterior · {{legacyLabel}}. Elegí la asignación para vincularlo al calendario docente.</p>
+        }
+        @if(!selectingLesson && !lessonOptions().length){
+          <p class="eco-muted">Asigná un docente activo con una materia a esta aula y turno para crear horarios.</p>
         }
         <label class="form-label">Día
           <select name="day" class="form-input" formControlName="dayOfWeek">
@@ -383,7 +379,7 @@
         }
         <div class="form-actions">
           <button type="button" (click)="confirmDiscard(scheduleForm, 'newSchedule')" class="btn-secondary">Cancelar</button>
-          <button class="btn-primary" type="submit" [disabled]="busy">Guardar horario</button>
+          <button class="btn-primary" type="submit" [disabled]="busy || selectingLesson || !lessonChoice.valid">Guardar horario</button>
         </div>
       </form>
     </div>

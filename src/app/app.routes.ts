@@ -244,6 +244,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'publication-history',
+    loadComponent: () => import('./campus/publication-history').then(module => module.PublicationHistory),
+    canActivate: [authGuard],
+    data: { roles: ['DIRECTOR'], classroomForum: true }
+  },
+  {
     path: 'classroom-spaces',
     loadComponent: () => import('./campus/classroom-forum').then(module => module.ClassroomForum),
     canActivate: [authGuard],

@@ -63,6 +63,7 @@
         </label>
         <label class="form-label">Turno
           <select class="form-input" name="shift" formControlName="shift">
+            <option value="" disabled>Elegí el turno del aula</option>
             <option value="MANANA">Mañana</option>
             <option value="TARDE">Tarde</option>
             @if(!editingId || editingRoomHadBothShifts){
@@ -79,7 +80,7 @@
       </div>
       <div class="form-actions">
         <button class="btn-secondary" type="button" (click)="confirmDiscard(roomForm, 'showForm')">Cancelar</button>
-        <button type="submit" [disabled]="busy" class="btn-primary">Guardar aula</button>
+        <button type="submit" [disabled]="busy" class="btn-primary">{{ !editingId && shift.value === 'AMBOS' ? 'Crear mañana y tarde' : 'Guardar aula' }}</button>
       </div>
     </form>
   }

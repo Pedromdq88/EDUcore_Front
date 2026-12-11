@@ -178,6 +178,7 @@ describe('límites solicitados por módulo', () => {
   });
   it('detecta choques de aula/docente, permite horarios contiguos y editar el propio registro', () => {
     const calendar = TestBed.createComponent(Calendar).componentInstance;
+    const year = Number(calendar.today.slice(0,4));
     calendar.schedules.set([{
       id: 'one',
       classroomId: 'room',
@@ -185,8 +186,12 @@ describe('límites solicitados por módulo', () => {
       teacherName: 'Ana',
       dayOfWeek: 1,
       startTime: '08:00:00',
-      endTime: '09:00:00'
+      endTime: '09:00:00',
+      validFrom: year + '-01-01',
+      validUntil: (year + 1) + '-01-01'
     }]);
+    calendar.editingScheduleId = 'different';
+    calendar.schedules.update(items => [...items, { ...items[0], id: 'different', classroomId: 'unused', teacherName: 'Otro docente' }]);
     calendar.scheduleForm.setValue({
       classroomId: 'room',
       subject: 'Arte',

@@ -13,3 +13,4 @@
   .week-grid{grid-template-columns:1fr;min-width:0;gap:.55rem;background:transparent}
   .week-grid .weekday{min-height:0;border:1px solid #e2e8f0;border-radius:.6rem}
 }
+.schedule-note{padding:.85rem 1rem;background:#fff7e6;border:1px solid #f1dbaf;border-radius:.8rem;margin-block:.75rem;color:#744208}.schedule-note summary{cursor:pointer;font-weight:600}.schedule-note button{margin:.25rem;white-space:normal}

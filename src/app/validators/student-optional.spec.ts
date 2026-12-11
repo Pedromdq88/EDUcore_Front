@@ -9,13 +9,13 @@ describe('campos opcionales de matrícula', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([])] }));
   afterEach(() => TestBed.resetTestingModule());
 
-  it('permite omitir cada dato y rechaza espacios o valores que exceden su límite', () => {
+  it('exige el legajo, permite omitir los demás datos y rechaza espacios o valores que exceden su límite', () => {
     const page = TestBed.createComponent(StudentForm).componentInstance;
     page.hasForeignDocument.setValue(true);
     for (const [key, rule] of Object.entries(studentOptionalRules)) {
       const control = page.studentForm.get(key)!;
       control.setValue('');
-      expect(control.valid, key).toBe(true);
+      expect(control.valid, key).toBe(key !== 'legajoNumber');
       control.setValue(' ');
       expect(control.invalid, key).toBe(true);
       control.setValue('x'.repeat(rule.max + 1));

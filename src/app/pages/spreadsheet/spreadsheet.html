@@ -1,78 +1,40 @@
-<div class="view-wrapper">
-  <div class="view-header">
-    <div>
-      <p class="eyebrow">MATRÍCULA ESCOLAR</p>
-      <h2 class="view-title">
-        <span class="material-icons-outlined">table_view</span> Planilla de Alumnos y Contactos
-      </h2>
-      <p class="view-subtitle">Matrícula consolidada con búsqueda, filtro y exportación</p>
+<main class="view-wrapper">
+  <header><div><p class="eyebrow">MATRÍCULA ESCOLAR</p><h2 class="view-title">Planilla de alumnos y contactos</h2></div>
+    <div class="tools"><button class="btn-secondary" [disabled]="!filtered().length || loading() || !!error()" (click)="exportCsv()">CSV</button>
+    <button class="btn-primary" [disabled]="!filtered().length || loading() || !!error()" (click)="exportExcel()"><span class="material-icons-outlined">download</span> Exportar Excel</button></div>
+  </header>
+  @if (loading()) { <p role="status">Cargando matrícula…</p> }
+  @else if (error()) { <p>{{error()}}</p><button class="btn-secondary" (click)="load()">Reintentar</button> }
+  @else {
+    <form [formGroup]="filters" class="eco-card">
+      <label>Buscar alumno<input class="form-input" type="search" formControlName="search" placeholder="Nombre, apellido, DNI o legajo"></label>
+      <label>Aula<select class="form-input" formControlName="room"><option value="">Todas las aulas</option>@for(c of classrooms();track c){<option [value]="c">{{c}}</option>}</select></label>
+      <label>Turno<select class="form-input" formControlName="shift"><option value="">Todos los turnos</option>@for(t of shifts();track t){<option [value]="t">{{t}}</option>}</select></label>
+      <button type="button" class="btn-secondary" (click)="filters.reset()">Limpiar filtros</button>
+    </form>
+    <header><p role="status">{{filtered().length}} de {{students().length}} alumnos · Se exporta la selección visible</p>
+    <button class="btn-secondary" (click)="load()">Actualizar</button></header>
+    <div class="table-container">
+      <table class="data-table"><thead><tr><th>N.º de legajo</th><th>Apellido y nombre</th><th>DNI</th><th>Nacimiento</th><th>Aula</th><th>Turno</th><th>Ciclo</th><th>Ficha</th></tr></thead>
+      <tbody>@for(s of filtered();track s.id){
+        <tr><td>@if(legajo(s)){<strong>{{legajo(s)}}</strong>}@else{<button class="assign" (click)="open(s)">+ Asignar legajo</button>}</td>
+        <td><b>{{s.lastName}}, {{s.firstName}}</b></td><td>{{s.documentNumber}}</td><td>{{s.birthDate | date:'dd/MM/yyyy'}}</td>
+        <td>{{room(s)}}</td><td>{{shift(s)}}</td><td>{{s.academicYear}}</td><td><a [routerLink]="['/students',s.id]">Ver ficha</a></td></tr>
+      } @empty {<tr><td colspan="8">No hay alumnos para esta selección.</td></tr>}</tbody></table>
     </div>
-    <span class="badge-role">{{filtered().length}} alumnos</span>
-  </div>
-  <div class="eco-card spreadsheet-filters">
-    <div class="eco-row filter-fields">
-      <label class="form-label">Sección:
-        <select class="eco-select" [ngModel]="classroom()" (ngModelChange)="classroom.set($event)">
-          <option value="ALL">Todas las secciones</option>
-          @for(c of classrooms();track c){
-            <option [value]="c">{{c}}</option>
-          }
-        </select>
-      </label>
-      <label class="form-label">Buscar alumno:
-        <input
-          class="eco-search"
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
-          placeholder="Apellido, nombre o DNI…">
-      </label>
-    </div>
-    <div class="eco-row">
-      <button type="button" class="btn-primary" (click)="exportExcel()">
-        <span class="material-icons-outlined">table_view</span>Exportar Excel (.xlsx)
-      </button>
-      <button type="button" class="btn-secondary" (click)="exportCsv()">CSV</button>
-    </div>
-  </div>
-  @if(error){
-    <div class="eco-error">{{error}}</div>
+    <p>Elegí las hojas y columnas en Exportar Excel. Los filtros se aplican a todo el archivo.</p>
   }
-  <div class="table-container">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>N° Legajo</th>
-          <th>Apellido y Nombre</th>
-          <th>DNI</th>
-          <th>Fecha de Nacimiento</th>
-          <th>Sección / Aula</th>
-          <th>Ficha</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for(s of filtered();track s.id){
-          <tr>
-            <td>{{s.legajoNumber || '—'}}</td>
-            <td class="font-bold">{{s.lastName}}, {{s.firstName}}</td>
-            <td>{{s.documentNumber}}</td>
-            <td>{{s.birthDate}}</td>
-            <td>
-              <span class="badge-classroom">{{s.classroom || 'Sin asignar'}}</span>
-            </td>
-            <td>
-              <a [routerLink]="['/students',s.id]" class="btn-icon" aria-label="Ver ficha">
-                <span class="material-icons-outlined">contact_page</span>
-              </a>
-            </td>
-          </tr>
-        }
-        @if(filtered().length===0){
-          <tr>
-            <td colspan="6" class="empty-row">No hay alumnos para los filtros seleccionados.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <p class="spreadsheet-foot">Excel crea una hoja general y una por sala; no incluye fichas médicas ni datos clínicos.</p>
-</div>
+  <dialog #modal aria-labelledby="legajo-title" (cancel)="saving() && $event.preventDefault()" (close)="selected.set(null)">
+    <h2 id="legajo-title">Asignar legajo</h2>
+    @if(selected();as s){<p>{{s.lastName}}, {{s.firstName}} · {{room(s)}} · {{shift(s)}}</p>}
+    <form (ngSubmit)="save()">
+      <label>N.º de legajo<input class="form-input" autofocus maxlength="50" [formControl]="number" (input)="saveError.set('')"></label>
+      <p>Te sugerimos un número libre. Podés reemplazarlo por el legajo oficial de la escuela.</p>
+      @if(number.invalid && number.touched){<p class="eco-error">Ingresá un legajo válido de hasta 50 caracteres con letras o números.</p>}
+      @if(saveError()){<p class="eco-error">{{saveError()}}</p>}
+      <div class="tools"><button type="button" class="btn-secondary" [disabled]="saving()" (click)="modal.close()">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="saving() || number.invalid">{{saving()?'Guardando…':'Guardar legajo'}}</button></div>
+    </form>
+  </dialog>
+  <app-export-options></app-export-options></main>
+
