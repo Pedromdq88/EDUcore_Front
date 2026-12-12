@@ -44,6 +44,7 @@ export class TeacherForm implements OnInit {
   @Output()
   dismissed = new EventEmitter<void>();
   editingId = '';
+  private editVersion?: number;
   classrooms = signal<any[]>([]);
   subjects = signal<any[]>([]);
   private readonly errorState = signal('');
@@ -171,6 +172,7 @@ export class TeacherForm implements OnInit {
       this.api.getStaffById(this.editingId).subscribe({
         next: t => {
           this.loading = false;
+          this.editVersion = t.editVersion;
           this.staffForm.patchValue(t);
           if (t.principalDirector || (t.directorshipRecoveryRequired && t.role === 'DIRECTOR')
               || t.email.toLowerCase() === sessionStorage.getItem('current_user_email')?.toLowerCase()) {
@@ -294,7 +296,7 @@ export class TeacherForm implements OnInit {
     this.busy = true;
     this.error = '';
     const payload: Teacher = toTeacherPayload(this.staffForm.getRawValue());
-    const op = this.editingId ? this.api.updateStaff(this.editingId, payload) : this.api.createStaff(payload);
+    const op = this.editingId ? this.api.updateStaff(this.editingId, { ...payload, editVersion: this.editVersion }) : this.api.createStaff(payload);
     op.subscribe({
       next: (t) => {
         this.busy = false;

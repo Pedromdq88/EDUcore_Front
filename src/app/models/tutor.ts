@@ -1,4 +1,5 @@
 export interface Tutor {
+  editVersion?: number;
   id?: string;
   firstName: string;
   lastName: string;

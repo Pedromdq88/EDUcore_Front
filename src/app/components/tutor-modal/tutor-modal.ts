@@ -206,7 +206,7 @@ export class TutorModal implements OnInit {
     }
     this.busy = true;
     this.error = '';
-    const request = this.existing?.id ? this.api.updateTutor(this.existing.id, this.tutorForm.getRawValue()) : this.api.createTutor(this.tutorForm.getRawValue());
+    const request = this.existing?.id ? this.api.updateTutor(this.existing.id, { ...this.tutorForm.getRawValue(), editVersion: this.existing.editVersion }) : this.api.createTutor(this.tutorForm.getRawValue());
     request.subscribe({
       next: t => {
         this.busy = false;

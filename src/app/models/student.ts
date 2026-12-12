@@ -1,4 +1,5 @@
 export interface Student {
+  editVersion?: number;
   id?: string;
   firstName: string;
   lastName: string;

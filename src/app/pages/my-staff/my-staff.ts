@@ -14,6 +14,7 @@ interface Assignment {
   shift: string;
 }
 interface StaffProfile {
+  editVersion?: number;
   id: string;
   firstName: string;
   lastName: string;
@@ -168,7 +169,7 @@ export class MyStaff implements OnInit {
     this.savingPersonal = true;
     this.personalError = '';
     this.personalSuccess = '';
-    this.http.put<StaffProfile>('/api/v1/profile/staff', payload, {
+    this.http.put<StaffProfile>('/api/v1/profile/staff', { ...payload, editVersion: this.profile()?.editVersion }, {
       headers: getMultiTenantHeaders()
     }).subscribe({
       next: updated => {

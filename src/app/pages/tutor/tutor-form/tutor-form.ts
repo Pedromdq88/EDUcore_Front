@@ -17,6 +17,7 @@ import { validEmail, validDni } from '../../../validators/identity.validator';
 })
 export class TutorForm implements OnInit {
   editingId = '';
+  private editVersion?: number;
   private readonly busyState = signal(false);
   get busy(): boolean {
     return this.busyState();
@@ -128,6 +129,7 @@ export class TutorForm implements OnInit {
     });
   }
   ngOnInit(): void {
+    this.api.invalidate();
     this.api.getTutors().subscribe({
       next: rows => {
         this.knownTutors = rows;
@@ -144,6 +146,7 @@ export class TutorForm implements OnInit {
       this.api.getTutors().subscribe({
         next: items => {
           const t = items.find(x => x.id === this.editingId);
+          this.editVersion = t?.editVersion;
           this.loading = false;
           if (t)
             this.tutorForm.patchValue({
@@ -212,7 +215,7 @@ export class TutorForm implements OnInit {
     this.busy = true;
     this.error = '';
     const payload = toTutorPayload(this.tutorForm.getRawValue());
-    const op = this.editingId ? this.api.updateTutor(this.editingId, payload) : this.api.createTutor(payload);
+    const op = this.editingId ? this.api.updateTutor(this.editingId, { ...payload, editVersion: this.editVersion }) : this.api.createTutor(payload);
     op.subscribe({
       next: (t) => {
         this.busy = false;

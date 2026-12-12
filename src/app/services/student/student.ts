@@ -65,14 +65,15 @@ export class StudentService {
       headers: getMultiTenantHeaders()
     }).pipe(tap(() => this.invalidate()));
   }
-  updateStudent(id: string, student: Student): Observable<Student> {
+  updateStudent(id: string, student: Student & { tutorAssignments?: Array<{ tutorId:string; isPrimary:boolean; relationshipType:string }> }): Observable<Student> {
     return this.http.put<Student>(`${this.apiUrl}/${id}`, student, {
       headers: getMultiTenantHeaders()
     }).pipe(tap(() => this.invalidate()));
   }
-  assignClassroom(id: string, classroomName: string, shift: string): Observable<Student> {
+  assignClassroom(id: string, classroomName: string, shift: string, editVersion?: number): Observable<Student> {
     return this.http.patch<Student>(`${this.apiUrl}/${id}/classroom`, {
       classroomName,
+      editVersion,
       shift
     }, {
       headers: getMultiTenantHeaders()
@@ -103,12 +104,12 @@ export class StudentService {
       headers: getMultiTenantHeaders()
     });
   }
-  linkTutors(studentId: string, assignments: Array<{
+  linkTutors(studentId: string, editVersion: number, assignments: Array<{
     tutorId: string;
     relationshipType: string;
     isPrimary: boolean;
   }>): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/${studentId}/tutors`, assignments, {
+    return this.http.post<void>(`${this.apiUrl}/${studentId}/tutors?editVersion=${editVersion}`, assignments, {
       headers: getMultiTenantHeaders()
     }).pipe(tap(() => this.invalidate()));
   }

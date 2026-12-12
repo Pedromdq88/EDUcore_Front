@@ -6,6 +6,7 @@ export interface Assignment {
   isClassroomTeacher: boolean;
 }
 export interface Teacher {
+  editVersion?: number;
   id?: string;
   firstName: string;
   lastName: string;

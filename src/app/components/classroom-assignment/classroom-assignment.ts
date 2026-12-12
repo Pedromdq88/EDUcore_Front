@@ -103,7 +103,7 @@ export class ClassroomAssignment implements OnInit {
     this.form.disable({
       emitEvent: false
     });
-    this.students.assignClassroom(this.student.id, classroom, shift)
+    this.students.assignClassroom(this.student.id, classroom, shift, this.student.editVersion)
       .subscribe({
         next: () => {
           this.saving.set(false);

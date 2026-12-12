@@ -92,7 +92,7 @@ export class TenantDetail implements OnInit {
       },
       error: e => {
         this.ticketBusy = false;
-        this.ticketError = 'No se pudo resolver la solicitud (HTTP ' + (e.status || 'sin conexión') + ').';
+        this.ticketError = e?.error?.message || 'No se pudo resolver la solicitud (HTTP ' + (e.status || 'sin conexión') + ').';
       }
     });
   }

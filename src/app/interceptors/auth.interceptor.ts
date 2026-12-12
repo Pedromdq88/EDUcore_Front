@@ -1,3 +1,4 @@
+import { UiDialogService } from '../services/ui-dialog/ui-dialog';
 import { inject } from '@angular/core';
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -20,7 +21,16 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     setHeaders: headers
   }) : request;
   const router = inject(Router);
+  const dialogs = inject(UiDialogService);
+  const source = router.url;
   return next(authenticated).pipe(catchError((error: unknown) => {
+    if (error instanceof HttpErrorResponse && error.status === 409 && error.error?.code === 'STALE_RECORD') {
+      void dialogs.confirm('Otra sesión modificó esta ficha. No se guardaron tus cambios. Si cancelás, podés copiar lo que escribiste. Si actualizás, se descartarán los cambios sin guardar de esta pantalla.',
+        'Ficha desactualizada', true, 'Actualizar pantalla').then(yes => {
+          if (yes && router.url === source && institution === sessionStorage.getItem('current_institution_id'))
+            window.location.reload();
+        });
+    }
     if (error instanceof HttpErrorResponse && error.status === 401 && token) {
       clearLocalSession();
       if (!router.url.startsWith('/login'))

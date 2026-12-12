@@ -12,7 +12,7 @@ import { ViewChild, Component, EventEmitter, Input, OnInit, Output, signal } fro
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { of, switchMap } from 'rxjs';
+import { tap } from 'rxjs';
 import { validStudentBirthDate, studentAgeAtCutoff } from '../../../utils/classroom-date';
 import { TutorModal } from '../../../components/tutor-modal/tutor-modal';
 import { StudentService } from '../../../services/student/student';
@@ -65,6 +65,7 @@ export class StudentForm implements OnInit {
   studentsLookupReady = false;
   eligibility = signal<RoomEligibility | null>(null);
   editingId = '';
+  private editVersion?: number;
   private readonly busyState = signal(false);
   get busy(): boolean {
     return this.busyState();
@@ -576,6 +577,7 @@ export class StudentForm implements OnInit {
       this.loadingStudent = true;
       this.students.getStudentById(this.editingId).subscribe({
         next: s => {
+          this.editVersion = s.editVersion;
           this.studentForm.patchValue({
             ...this.studentForm.getRawValue(),
             ...s,
@@ -783,7 +785,7 @@ export class StudentForm implements OnInit {
       this.error = 'Seleccioná al menos un tutor.';
       return;
     }
-    const operation = wasEditing ? this.students.updateStudent(this.editingId, payload)
+    const operation = wasEditing ? this.students.updateStudent(this.editingId, { ...payload, editVersion: this.editVersion, tutorAssignments: assignments })
       : this.students.createStudent({
         ...payload,
         siblingIds: this.selectedSiblingIds,
@@ -791,12 +793,12 @@ export class StudentForm implements OnInit {
           id
         }))
       });
-    operation.pipe(switchMap((student: any) => {
+    operation.pipe(tap(student => {
       const id = this.editingId || student.id;
       if (!id)
         throw new Error('El backend no devolvió el ID del alumno.');
       this.editingId = id;
-      return wasEditing ? this.students.linkTutors(id, assignments) : of(void 0);
+      this.editVersion = student.editVersion;
     })).subscribe({
       next: () => {
         this.busy = false;

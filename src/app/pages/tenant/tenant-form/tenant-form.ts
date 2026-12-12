@@ -143,6 +143,7 @@ export class TenantForm implements OnInit {
     });
   }
   ngOnInit(): void {
+    this.tenantService.invalidateProfile();
     this.tenantService.getProfile().subscribe({
       next: data => {
         const profile = data?.profile || data;
