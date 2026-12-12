@@ -16,7 +16,10 @@ import { TeacherForm } from '../teacher-form/teacher-form';
   standalone: true,
   imports: [CommonModule, RouterModule, ReactiveFormsModule, TeacherForm],
   templateUrl: './teacher-detail.html',
-  styleUrl: './teacher-detail.css'
+  styleUrls: [
+    './teacher-detail.css',
+    './teacher-detail.assignments.css'
+  ]
 })
 export class TeacherDetail implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);

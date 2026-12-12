@@ -41,7 +41,12 @@ interface StudentProfile extends Student {
     PickupMiniProfile
   ],
   templateUrl: './student-detail.html',
-  styleUrl: './student-detail.css'
+  styleUrls: [
+    './student-detail.css',
+    './student-detail.profile.css',
+    './student-detail.cards.css',
+    './student-detail.family.css'
+  ]
 })
 export class StudentDetail implements OnInit {
   private readonly dialogs = inject(UiDialogService);

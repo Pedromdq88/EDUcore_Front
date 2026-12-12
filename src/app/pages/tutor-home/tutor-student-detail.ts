@@ -82,7 +82,10 @@ interface FamilyNotice {
   standalone: true,
   imports: [RouterLink, DatePipe, PickupMiniProfile],
   templateUrl: './tutor-student-detail.html',
-  styleUrl: './tutor-student-detail.css'
+  styleUrls: [
+    '../student/tutor-student-detail.css',
+    './tutor-student-detail.css'
+  ]
 })
 export class TutorStudentDetail implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);

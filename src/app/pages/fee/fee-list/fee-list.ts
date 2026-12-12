@@ -22,7 +22,11 @@ import { schoolDate } from '../../../utils/school-date';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, Statistics],
   templateUrl: './fee-list.html',
-  styleUrl: './fee-list.css'
+  styleUrls: [
+    './fee-list.css',
+    './fee-list.schedule.css',
+    './fee-list.contacts.css'
+  ]
 })
 export class FeeList implements OnInit {
   readonly printReport = printReport;

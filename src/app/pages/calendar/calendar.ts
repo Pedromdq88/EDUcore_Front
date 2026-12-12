@@ -41,7 +41,10 @@ interface SchoolEvent {
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './calendar.html',
-  styleUrl: './calendar.css'
+  styleUrls: [
+    './calendar.css',
+    './calendar.events.css'
+  ]
 })
 export class Calendar implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);

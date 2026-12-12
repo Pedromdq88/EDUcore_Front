@@ -1,0 +1,16 @@
+.fee-lower{display:grid;grid-template-columns:2fr 1fr;gap:25px;border-top:1px solid #f1f5f9;margin-top:28px;padding-top:23px}.fee-contact{background:#f8fafc;border:1px solid #f1f5f9;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px;margin-top:10px}.fee-contact div{display:flex;flex-direction:column;gap:5px}.fee-contact strong{font-size:12px;color:#0f172a;overflow-wrap:anywhere}.fee-legend{background:#f8fafc;border:1px solid #f1f5f9;border-radius:15px;padding:16px}.fee-legend p{font-size:12px;color:#475569;display:flex;align-items:center;gap:9px}.legend-square{width:15px;height:15px;border-radius:4px}.green{background:#a7f3d0;border:1px solid #059669}.red{background:#ffe4e6;border:1px solid #f43f5e}.grey{background:#cbd5e1;border:1px solid #64748b}.fee-email-modal{display:flex;flex-direction:column;gap:18px;max-width:500px;width:100%;padding:24px}.fee-empty{text-align:center;padding:30px;color:#64748b}@media(max-width:720px){.fee-student-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.fee-lower{grid-template-columns:1fr}.fee-panel{padding:14px}.fee-table th,.fee-table td{padding:10px 7px;font-size:11px}.fee-avatar{display:none}}
+.fee-month.inactive { background:#f1f5f9; border-color:#cbd5e1; color:#64748b; opacity:1; }
+.fee-month:disabled{cursor:default;opacity:1;}
+.fee-loading-label{margin:12px 0;color:#64748b;font-size:13px;font-weight:600;}
+.fee-month-placeholder{animation:fee-pulse 1.2s ease-in-out infinite;background:#f8fafc;color:#94a3b8;}
+@keyframes fee-pulse{50%{opacity:.55}}
+
+.fee-verify{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:13px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px}.fee-verify .form-label{width:100%}.fee-verify .form-input{max-width:160px;letter-spacing:.1em}.fee-verify .eco-success{font-size:12px;font-weight:750;margin:0}
+
+.fee-contacts { min-width: 0; margin-bottom: 18px; }
+.fee-contacts h3 { font-size: 14px; margin: 0 0 8px; }
+.fee-contact div { min-width: 0; }
+.fee-contact a { color: #065f46; font-weight: 700; overflow-wrap: anywhere; }
+.fee-contacts .fee-back { margin-top: 10px; }
+.fee-copy-status { font-size: 13px; color: #334155; }
+.fee-copy-status:empty { display: none; }

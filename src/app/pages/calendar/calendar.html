@@ -80,8 +80,9 @@
           }
         </details>
       }
-      @if(schedulesReady && nextWeekOffset !== null){
-        <button type="button" class="btn-secondary" (click)="weekOffset=nextWeekOffset ?? weekOffset">Ir a la próxima semana con horarios</button>
+      @let upcoming = schedulesReady ? nextWeekOffset : null;
+      @if(upcoming !== null){
+        <button type="button" class="btn-secondary" (click)="weekOffset=upcoming">Ir a la próxima semana con horarios</button>
       }
       <div class="week-scroll">
         <div class="week-grid">

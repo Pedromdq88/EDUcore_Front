@@ -75,7 +75,12 @@ function validFile(file: File | null): boolean {
   selector: 'app-classroom-forum',
   imports: [DatePipe, ReactiveFormsModule],
   templateUrl: './classroom-forum.html',
-  styleUrl: './classroom-forum.css'
+  styleUrls: [
+    './classroom-forum.css',
+    './classroom-forum.deliveries.css',
+    './classroom-forum.roster.css',
+    './classroom-forum.dialogs.css'
+  ]
 })
 export class ClassroomForum implements OnInit {
   private readonly http = inject(HttpClient);

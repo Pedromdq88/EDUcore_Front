@@ -1,0 +1,23 @@
+.file-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.delivery-panel { border-top: 1px solid var(--line); padding-top: 1rem; }
+.delivery form, .feedback { border-top: 1px solid var(--line); padding-top: .65rem; }
+.feedback { padding: .55rem; }
+.mark { max-width: 8rem; }
+.overdue-notice { border-inline-start: .25rem solid #b54840; background: #fff2ef; color: #762a24; padding: .75rem; border-radius: .35rem; }
+.refresh-roster { justify-self: end; }
+.edit-chip, .edit-history summary { color: #275777; font-weight: 650; }
+.edit-chip { font-size: .8rem; }
+.edit-history { border: 1px solid #d4e2e9; border-radius: .65rem; padding: .7rem 1rem; margin-block: .65rem; background: #f7fafc; }
+.edit-history summary { cursor: pointer; }
+.edit-history article { border-top: 1px solid #d4e2e9; padding-block: .8rem; margin-top: .6rem; }
+.edit-history dt { font-weight: 650; }
+.edit-history dd { margin: .3rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.campus .roster-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.campus .roster-filters button { display: grid; gap: .2rem; text-align: start; padding: .7rem; }
+.campus .roster-filters strong { margin: 0; font-size: 1.35rem; }
+@media(min-width: 660px) {
+  .roster-tools { grid-template-columns: 1fr 1fr; align-items: end; }
+  .roster-tools .overdue-notice, .refresh-roster, .roster-tools .roster-filters { grid-column: 1 / -1; }
+}
+.roster-tools { display: grid; gap: .85rem; }
+.edit-history dd { background:white; padding:.5rem; border-radius:.4rem; }

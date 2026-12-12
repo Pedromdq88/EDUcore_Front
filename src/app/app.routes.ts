@@ -1,33 +1,6 @@
 import { Routes } from '@angular/router';
-import { Dashboard } from './pages/dashboard/dashboard';
-import { StudentList } from './pages/student/student-list/student-list';
-import { StudentForm } from './pages/student/student-form/student-form';
-import { StudentDetail } from './pages/student/student-detail/student-detail';
-import { TeacherList } from './pages/teacher/teacher-list/teacher-list';
-import { TeacherForm } from './pages/teacher/teacher-form/teacher-form';
-import { TeacherDetail } from './pages/teacher/teacher-detail/teacher-detail';
-import { TutorList } from './pages/tutor/tutor-list/tutor-list';
-import { TutorForm } from './pages/tutor/tutor-form/tutor-form';
-import { TutorDetail } from './pages/tutor/tutor-detail/tutor-detail';
-import { TenantDetail } from './pages/tenant/tenant-detail/tenant-detail';
-import { TenantForm } from './pages/tenant/tenant-form/tenant-form';
-import { YearPromotion } from './pages/year-promotion/year-promotion';
-
-import { FeeDetail } from './pages/fee/fee-detail/fee-detail';
-import { ShiftList } from './pages/shift/shift-list/shift-list';
 import { authGuard } from './guards/auth-guard';
 import { CAPABILITY_ROLES } from './guards/roles';
-import { Login } from './pages/login/login';
-import { PasswordRecovery } from './pages/password-recovery/password-recovery';
-import { Subjects } from './pages/subjects/subjects';
-import { Announcements } from './pages/announcements/announcements';
-import { Spreadsheet } from './pages/spreadsheet/spreadsheet';
-import { StudentRecords } from './pages/student-records/student-records';
-import { TutorHome } from './pages/tutor-home/tutor-home';
-import { TutorStudentDetail } from './pages/tutor-home/tutor-student-detail';
-import { TutorStudentMedical } from './pages/tutor-home/tutor-student-medical';
-import { ForcedPassword } from './pages/forced-password/forced-password';
-import { MyStaff } from './pages/my-staff/my-staff';
 export const routes: Routes = [
   {
     path: 'my-students/:id/account',
@@ -43,15 +16,15 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    component: Login
+    loadComponent: () => import('./pages/login/login').then(module => module.Login)
   },
   {
     path: 'forgot-password',
-    component: PasswordRecovery
+    loadComponent: () => import('./pages/password-recovery/password-recovery').then(module => module.PasswordRecovery)
   },
   {
     path: 'change-password',
-    component: ForcedPassword,
+    loadComponent: () => import('./pages/forced-password/forced-password').then(module => module.ForcedPassword),
     canActivate: [authGuard]
   },
   {
@@ -61,7 +34,7 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    component: Dashboard,
+    loadComponent: () => import('./pages/dashboard/dashboard').then(module => module.Dashboard),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['dashboard']
@@ -69,7 +42,7 @@ export const routes: Routes = [
   },
   {
     path: 'students',
-    component: StudentList,
+    loadComponent: () => import('./pages/student/student-list/student-list').then(module => module.StudentList),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['students']
@@ -77,7 +50,7 @@ export const routes: Routes = [
   },
   {
     path: 'students/new',
-    component: StudentForm,
+    loadComponent: () => import('./pages/student/student-form/student-form').then(module => module.StudentForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['students-edit']
@@ -85,7 +58,7 @@ export const routes: Routes = [
   },
   {
     path: 'students/:id/edit',
-    component: StudentForm,
+    loadComponent: () => import('./pages/student/student-form/student-form').then(module => module.StudentForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['students-edit']
@@ -93,7 +66,7 @@ export const routes: Routes = [
   },
   {
     path: 'students/:id',
-    component: StudentDetail,
+    loadComponent: () => import('./pages/student/student-detail/student-detail').then(module => module.StudentDetail),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['students']
@@ -101,7 +74,7 @@ export const routes: Routes = [
   },
   {
     path: 'teachers',
-    component: TeacherList,
+    loadComponent: () => import('./pages/teacher/teacher-list/teacher-list').then(module => module.TeacherList),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['staff']
@@ -109,7 +82,7 @@ export const routes: Routes = [
   },
   {
     path: 'teachers/new',
-    component: TeacherForm,
+    loadComponent: () => import('./pages/teacher/teacher-form/teacher-form').then(module => module.TeacherForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['staff-edit']
@@ -117,7 +90,7 @@ export const routes: Routes = [
   },
   {
     path: 'teachers/:id/edit',
-    component: TeacherForm,
+    loadComponent: () => import('./pages/teacher/teacher-form/teacher-form').then(module => module.TeacherForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['staff-edit']
@@ -125,7 +98,7 @@ export const routes: Routes = [
   },
   {
     path: 'teachers/:id',
-    component: TeacherDetail,
+    loadComponent: () => import('./pages/teacher/teacher-detail/teacher-detail').then(module => module.TeacherDetail),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['staff']
@@ -133,7 +106,7 @@ export const routes: Routes = [
   },
   {
     path: 'tutors',
-    component: TutorList,
+    loadComponent: () => import('./pages/tutor/tutor-list/tutor-list').then(module => module.TutorList),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['tutors']
@@ -141,7 +114,7 @@ export const routes: Routes = [
   },
   {
     path: 'tutors/new',
-    component: TutorForm,
+    loadComponent: () => import('./pages/tutor/tutor-form/tutor-form').then(module => module.TutorForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['tutors-edit']
@@ -149,7 +122,7 @@ export const routes: Routes = [
   },
   {
     path: 'tutors/:id/edit',
-    component: TutorForm,
+    loadComponent: () => import('./pages/tutor/tutor-form/tutor-form').then(module => module.TutorForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['tutors-edit']
@@ -157,7 +130,7 @@ export const routes: Routes = [
   },
   {
     path: 'tutors/:id',
-    component: TutorDetail,
+    loadComponent: () => import('./pages/tutor/tutor-detail/tutor-detail').then(module => module.TutorDetail),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['tutors']
@@ -165,7 +138,7 @@ export const routes: Routes = [
   },
   {
     path: 'school-profile',
-    component: TenantDetail,
+    loadComponent: () => import('./pages/tenant/tenant-detail/tenant-detail').then(module => module.TenantDetail),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['school']
@@ -173,7 +146,7 @@ export const routes: Routes = [
   },
   {
     path: 'school-profile/edit',
-    component: TenantForm,
+    loadComponent: () => import('./pages/tenant/tenant-form/tenant-form').then(module => module.TenantForm),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['school-edit']
@@ -181,7 +154,7 @@ export const routes: Routes = [
   },
   {
     path: 'school-profile/promotion',
-    component: YearPromotion,
+    loadComponent: () => import('./pages/year-promotion/year-promotion').then(module => module.YearPromotion),
     canActivate: [authGuard],
     data: {
       roles: ['DIRECTOR', 'ADMINISTRATIVE']
@@ -197,7 +170,7 @@ export const routes: Routes = [
   },
   {
     path: 'fees/:id',
-    component: FeeDetail,
+    loadComponent: () => import('./pages/fee/fee-detail/fee-detail').then(module => module.FeeDetail),
     canActivate: [authGuard],
     data: {
       roles: ['DIRECTOR', 'ADMINISTRATIVE']
@@ -205,7 +178,7 @@ export const routes: Routes = [
   },
   {
     path: 'shifts',
-    component: ShiftList,
+    loadComponent: () => import('./pages/shift/shift-list/shift-list').then(module => module.ShiftList),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['rooms']
@@ -213,7 +186,7 @@ export const routes: Routes = [
   },
   {
     path: 'my-profile',
-    component: MyStaff,
+    loadComponent: () => import('./pages/my-staff/my-staff').then(module => module.MyStaff),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['my-profile']
@@ -224,7 +197,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['my-students']
     },
-    component: TutorHome,
+    loadComponent: () => import('./pages/tutor-home/tutor-home').then(module => module.TutorHome),
     canActivate: [authGuard]
   },
   {
@@ -232,7 +205,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['my-students']
     },
-    component: TutorStudentMedical,
+    loadComponent: () => import('./pages/tutor-home/tutor-student-medical').then(module => module.TutorStudentMedical),
     canActivate: [authGuard]
   },
   {
@@ -240,7 +213,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['my-students']
     },
-    component: TutorStudentDetail,
+    loadComponent: () => import('./pages/tutor-home/tutor-student-detail').then(module => module.TutorStudentDetail),
     canActivate: [authGuard]
   },
   {
@@ -260,7 +233,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['subjects']
     },
-    component: Subjects,
+    loadComponent: () => import('./pages/subjects/subjects').then(module => module.Subjects),
     canActivate: [authGuard]
   },
   {
@@ -268,7 +241,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['announcements']
     },
-    component: Announcements,
+    loadComponent: () => import('./pages/announcements/announcements').then(module => module.Announcements),
     canActivate: [authGuard]
   },
   {
@@ -276,7 +249,7 @@ export const routes: Routes = [
     data: {
       roles: CAPABILITY_ROLES['spreadsheet']
     },
-    component: Spreadsheet,
+    loadComponent: () => import('./pages/spreadsheet/spreadsheet').then(module => module.Spreadsheet),
     canActivate: [authGuard]
   },
   {
@@ -301,7 +274,7 @@ export const routes: Routes = [
   },
   {
     path: 'medical',
-    component: StudentRecords,
+    loadComponent: () => import('./pages/student-records/student-records').then(module => module.StudentRecords),
     data: {
       mode: 'medical',
       roles: CAPABILITY_ROLES['medical']
@@ -310,7 +283,7 @@ export const routes: Routes = [
   },
   {
     path: 'pickups',
-    component: StudentRecords,
+    loadComponent: () => import('./pages/student-records/student-records').then(module => module.StudentRecords),
     data: {
       mode: 'pickups',
       roles: CAPABILITY_ROLES['pickups']
@@ -319,7 +292,7 @@ export const routes: Routes = [
   },
   {
     path: 'restrictions',
-    component: StudentRecords,
+    loadComponent: () => import('./pages/student-records/student-records').then(module => module.StudentRecords),
     data: {
       mode: 'restrictions',
       roles: CAPABILITY_ROLES['restrictions']

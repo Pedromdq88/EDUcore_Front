@@ -17,7 +17,10 @@ interface AuthResult {
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
-  styleUrl: './login.css'
+  styleUrls: [
+    './login.css',
+    './login.help.css'
+  ]
 })
 export class Login implements OnInit {
   readonly schoolLevel = schoolLevel;

@@ -15,7 +15,12 @@ import { firstValueFrom } from 'rxjs';
   standalone: true,
   imports: [CommonModule, RouterModule, TutorModal],
   templateUrl: './tutor-detail.html',
-  styleUrl: './tutor-detail.css'
+  styleUrls: [
+    './tutor-detail.css',
+    './tutor-detail.sections.css',
+    './tutor-detail.linked-students.css',
+    './tutor-detail.layout.css'
+  ]
 })
 export class TutorDetail implements OnInit {
   private readonly dialogs = inject(UiDialogService);

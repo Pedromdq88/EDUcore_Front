@@ -60,7 +60,7 @@
     </dialog>
     <div class="detail-card">
       <header class="user-header">
-        <div class="avatar">{{t.firstName?.[0]}}{{t.lastName?.[0]}}</div>
+        <div class="avatar">{{(t.firstName || '')[0]}}{{(t.lastName || '')[0]}}</div>
         <div>
           <h1 class="user-name">{{t.lastName}}, {{t.firstName}}</h1>
           <div class="meta-tags">
@@ -119,7 +119,7 @@
           </div>
           <div>
             <small>Asignaciones</small>
-            <strong>{{t.assignments?.length || 0}}</strong>
+            <strong>{{(t.assignments || []).length}}</strong>
           </div>
         </div>
       </section>

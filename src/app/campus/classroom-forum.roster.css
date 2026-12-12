@@ -1,0 +1,39 @@
+.edit-history dd b { display:block; font-size:.75rem; color:#536679; }
+.edit-history dd:last-child { background:#e0f5ef; color:#105549; }
+.roster-filters { gap:.5rem; }
+.roster-filters button,.refine button { cursor:pointer; font:inherit; color:var(--ink); border:1px solid var(--line); background:white; border-radius:.8rem; overflow-wrap:anywhere; }
+.roster-filters button:nth-child(2) { --tone:#096552; }
+.roster-filters button:last-child { --tone:#914313; }
+.roster-filters button { color:var(--tone,var(--ink)); }
+.roster-filters button:hover,.refine button:hover { border-color:currentColor; }
+.roster-tools button[aria-pressed=true] { background:var(--tone,var(--ink)); color:white; }
+.refine,.results { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; font-size:.85rem; }
+.refine { grid-column:1/-1; }
+.refine button { border-radius:2rem; padding:.45rem .75rem; }
+.refine b { margin-left:.35rem; }
+.results { justify-content:space-between; min-height:2.6rem; color:#506779; }
+.results button { cursor:pointer; background:none; border:0; color:#066859; text-decoration:underline; font:inherit; }
+@media(max-width:540px){.campus .roster-filters button { font-size:.78rem; padding:.45rem; }}
+.delivery-success { background: #e0f1e8; color: #175333; padding: .7rem; border-radius: .55rem; }
+@media (max-width: 760px) {
+  .campus-layout { grid-template-columns: minmax(0, 1fr); }
+  .spaces { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+  .spaces-title { grid-column: 1 / -1; }
+}
+
+.tile { align-content: start; min-height: 7rem; border-inline-start: .25rem solid #b78a3c; }
+.tile[data-publication=TASK] { border-inline-start-color: #288760; }
+.tile[data-publication=NOTICE] { border-inline-start-color: #bd7528; }
+.tile[data-publication=CONTENT] { border-inline-start-color: #497caa; }
+.tile strong { font-size: 1.03rem; line-height: 1.35; }
+.tile:focus-visible, .tile:hover { box-shadow: 0 3px 12px #17415914; }
+.written { line-height: 1.65; max-width: 76ch; }
+.delivery { background: white; padding: 1rem; }
+.delivery-title { justify-content: space-between; }
+.editor { padding: clamp(1rem, 3vw, 1.5rem); }
+.deadline { border-inline-start: .25rem solid #288760; }
+@media (max-width: 540px) {
+  .folder-heading .actions { width: 100%; }
+  .folder-heading .actions button { flex: 1 1 auto; }
+  .tile { min-height: auto; }
+}

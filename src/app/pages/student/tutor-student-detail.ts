@@ -65,7 +65,10 @@ interface FamilyNotice {
   standalone: true,
   imports: [RouterLink, DatePipe],
   templateUrl: './tutor-student-detail.html',
-  styleUrl: './tutor-student-detail.css'
+  styleUrls: [
+    './tutor-student-detail.css',
+    './tutor-student-detail.payments-notices.css'
+  ]
 })
 export class TutorStudentDetail implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);

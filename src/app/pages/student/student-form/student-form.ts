@@ -36,7 +36,10 @@ interface RoomEligibility {
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, TutorModal],
   templateUrl: './student-form.html',
-  styleUrl: './student-form.css'
+  styleUrls: [
+    './student-form.css',
+    './student-form.family.css'
+  ]
 })
 export class StudentForm implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);

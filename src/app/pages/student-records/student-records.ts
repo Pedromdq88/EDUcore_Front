@@ -15,7 +15,10 @@ import { Student } from '../../models/student';
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './student-records.html',
-  styleUrl: './student-records.css'
+  styleUrls: [
+    './student-records.css',
+    './student-records.medical.css'
+  ]
 })
 export class StudentRecords implements OnInit {
   private readonly formCdr = inject(ChangeDetectorRef);

@@ -1,0 +1,10 @@
+.task-dialog { width: min(36rem, calc(100% - 2rem)); max-height: 88dvh; box-sizing: border-box; padding: 0; border: 0; border-radius: 1rem; color: #193647; background: #fff; box-shadow: 0 1.5rem 5rem #122e4245; overflow: auto; }
+.task-dialog::backdrop { background: rgb(15 36 50 / 52%); }
+.task-dialog > header { padding: 1.2rem 1.4rem; display: flex; justify-content: space-between; align-items: start; gap: 1rem; background: #164353; color: white; overflow-wrap: anywhere; }
+.task-dialog header p, .task-dialog header h2 { margin: 0; color: inherit; }
+.task-dialog header h2 { margin-top: .3rem; font-size: 1.35rem; }
+.dialog-close { background: transparent; color: white; border: 1px solid #9bb9c0; border-radius: 50%; width: 2.3rem; height: 2.3rem; flex-shrink: 0; font-size: 1.45rem; cursor: pointer; }
+.dialog-body { display: grid; gap: 1rem; padding: clamp(1rem, 4vw, 1.5rem); }
+.work-preview { padding: 1rem; border-radius: .6rem; background: #eff6f6; display: grid; justify-items: start; gap: .5rem; overflow-wrap: anywhere; }
+.task-dialog footer { display: flex; justify-content: end; gap: .55rem; flex-wrap: wrap; padding-top: .85rem; border-top: 1px solid #dce6ed; }
+.task-dialog textarea { resize: vertical; }
