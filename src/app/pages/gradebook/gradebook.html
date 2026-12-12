@@ -26,13 +26,14 @@
         <p class="eco-empty">Todavía no hay boletines publicados.</p>
       }
       @for (report of reports(); track report.id) {
-        <article class="eco-card panel report">
+        <article #sheet class="eco-card panel report">
+          <button type="button" class="eco-print-button" (click)="printReport(sheet)">Imprimir o guardar PDF</button>
           <header class="heading">
             <div>
               <h3>{{report.period}} · {{report.year}}</h3>
               <p>{{report.student}} · {{report.room}} · {{shiftLabel(report.shift)}}</p>
             </div>
-            <span class="chip">Versión {{report.version}} · {{report.publishedAt | date:'dd/MM/yyyy':'-0300'}}</span>
+            <span class="chip">{{report.definitive ? 'Definitivo' : 'Provisorio'}} · Versión {{report.version}} · {{report.publishedAt | date:'dd/MM/yyyy':'-0300'}}</span>
           </header>
           <ng-container *ngTemplateOutlet="subjectsTable; context: {$implicit: report.subjects}"></ng-container>
         </article>
@@ -112,11 +113,36 @@
           </section>
         }
       }
+      @if (courseId() && (closed() || (manager && view() === 'reports'))) {
+        <section class="eco-card panel">
+          <h3>{{closed() ? 'Notas cerradas · Solo lectura' : 'Cierre de notas'}}</h3>
+          <p>{{currentCourse()?.roomName}} · {{shiftLabel(currentCourse()?.shift ?? '')}} · {{period()?.name}}</p>
+          @if (manager && view() === 'reports') {
+            @if (closed()) {
+              <label class="form-label">Motivo de la reapertura
+                <textarea class="form-input" rows="2" maxlength="500" [formControl]="reason" placeholder="Explicá el motivo en al menos 10 caracteres"></textarea>
+              </label>
+              <button type="button" class="btn-secondary" (click)="changeClosure()" [disabled]="busy() || loading() || reason.invalid || reason.value.trim().length < 10">Reabrir notas</button>
+            } @else {
+              <p>{{complete() ? 'Listo para publicar la versión final de todo el curso.' : 'Cada estudiante debe tener nota en todas las materias y ninguna evaluación pendiente.'}}</p>
+              <button type="button" class="btn-primary" [disabled]="busy() || loading() || !complete()" (click)="changeClosure()">Cerrar notas y publicar</button>
+            }
+            @if (history().length) {
+              <details><summary>Historial del cierre</summary>
+                @for (event of history(); track event.revision) {
+                  <p>{{event.changedAt | date:'dd/MM/yyyy HH:mm':'-0300'}} · {{event.actor}} · {{event.closed ? 'Cierre' : 'Reapertura'}} {{event.reason}}</p>
+                }
+              </details>
+            }
+          }
+        </section>
+      }
+
       @if (sheet(); as data) {
         <section class="eco-card panel">
           <header class="heading">
             <h3>Planilla de notas</h3>
-            @if (teacher) {
+            @if (teacher && !closed()) {
               <button type="button" class="btn-primary" [disabled]="!!editor() || busy()" (click)="openEvaluation()">Agregar evaluación</button>
             }
           </header>
@@ -196,7 +222,7 @@
                       <th scope="col">
                         <strong>{{evaluation.title}}</strong>
                         <span>{{evaluation.taskId ? 'Tarea · ' : ''}}{{(evaluation.date + 'T12:00:00Z') | date:'dd/MM':'UTC'}}</span>
-                        @if (teacher) {
+                        @if (teacher && !closed()) {
                           <div class="actions">
                             @if (!evaluation.taskId) {
                               <button type="button" class="text-button" [disabled]="!!editor() || busy()" (click)="openScores(evaluation)">Cargar notas</button>
@@ -220,7 +246,7 @@
                       <td><strong>{{row.average === null ? 'Sin calificaciones' : grade(row.average)}}</strong></td>
                       <td>
                         @if (row.remark) { <p class="remark">{{row.remark}}</p> }
-                        @if (teacher) {
+                        @if (teacher && !closed()) {
                           <button type="button" class="text-button" [disabled]="!!editor() || busy()" (click)="openRemark(row)">
                             {{row.remark ? 'Editar observación' : 'Agregar observación'}}
                           </button>
@@ -238,8 +264,8 @@
       @if (courseId() && view() === 'reports' && manager && !loading() && !error()) {
         <section class="eco-card panel">
           <header class="heading">
-            <h3>Borradores del curso</h3>
-            <button type="button" class="btn-primary" [disabled]="!!editor() || busy() || !canPublishCourse()"
+            <h3>{{closed() ? 'Notas del curso cerrado' : 'Borradores del curso'}}</h3>
+            <button type="button" class="btn-primary" [disabled]="!!editor() || busy() || closed() || !canPublishCourse()"
                     (click)="publish()">Publicar todo el curso</button>
           </header>
           @if (drafts().length && !canPublishCourse()) {
@@ -253,7 +279,7 @@
                   <h4>{{draft.student.name}}</h4>
                   <p>{{draft.latestVersion ? 'Última versión publicada · ' + draft.latestVersion : 'Pendiente de publicación'}}</p>
                 </div>
-                <button type="button" class="btn-secondary" [disabled]="!!editor() || busy() || !hasGrades(draft)" (click)="publish(draft)">
+                <button type="button" class="btn-secondary" [disabled]="!!editor() || busy() || closed() || !hasGrades(draft)" (click)="publish(draft)">
                   {{draft.latestVersion ? 'Publicar nueva versión' : 'Publicar boletín'}}
                 </button>
               </header>

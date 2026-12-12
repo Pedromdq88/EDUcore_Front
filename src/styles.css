@@ -120,3 +120,16 @@ form.ng-submitted .eco-error[role="alert"] {margin: 10px 0 16px;font-weight: 700
 .eco-modal-backdrop, .eco-modal-shade {overscroll-behavior: contain;}
 .eco-field-error{display:block;margin:4px 0 6px;color:#b91c1c;font-size:12px;font-weight:600;line-height:1.4}
 form input[aria-invalid="true"],form select[aria-invalid="true"],form textarea[aria-invalid="true"]{border:2px solid #b91c1c!important;background:#fff7f7!important}
+
+.eco-print-button { padding: .55rem .9rem; border: 1px solid #a0c9c4; border-radius: .6rem; background: white; color: #075f55; cursor: pointer; font-weight: 600 }
+.eco-print-button:hover { background: #e6f8f5 }
+.eco-print-copy { display: none !important }
+@media print {
+  body:has(> .eco-print-copy) { overflow: visible !important; height: auto !important; background: white }
+  body:has(> .eco-print-copy) > :not(.eco-print-copy) { display: none !important }
+  body > .eco-print-copy { display: block !important; box-shadow: none; width: 100%; border: none }
+  .eco-print-copy * { overflow: visible !important; color: #111 !important; opacity: 1 !important }
+  .eco-print-copy table { width: 100%; min-width: 0 !important }
+  .eco-print-copy tr, .eco-print-copy .fee-month { break-inside: avoid }
+  .eco-print-copy .fee-months { display: grid; grid-template-columns: repeat(4,1fr) !important }
+}

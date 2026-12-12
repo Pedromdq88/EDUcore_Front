@@ -128,4 +128,17 @@ describe('ClassroomForum', () => {
     expect(dialog.open).toBe(false);
     expect(view.textContent).toContain('Entregada fuera de tiempo');
   });
+  it('abre un borrador privado de la carpeta sin publicarlo', async () => {
+    sessionStorage.setItem('current_user_role', 'TEACHER');
+    const fixture = TestBed.createComponent(ClassroomForum);
+    const component = fixture.componentInstance;
+    component.selected.set({...space, canPublish: true});
+    component.navigate([folder]);
+    await component.draft('open');
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/activity/draft/2026/room/math/folder')
+      .flush([{kind:'TASK', title:'Ejercicio privado', body:'Texto', resourceUrl:'', dueDate:null}]);
+    expect(component.editorMode()).toBe('material');
+    expect(component.editor.controls.title.value).toBe('Ejercicio privado');
+    expect(component.editor.controls.dueDate.value).toBe('');
+  });
 });

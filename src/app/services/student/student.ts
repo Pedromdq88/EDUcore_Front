@@ -137,8 +137,8 @@ export class StudentService {
       headers: getMultiTenantHeaders()
     });
   }
-  toggleStudentFee(studentId: string, academicYear: number, monthNumber: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/${studentId}/fees/toggle?academicYear=${academicYear}&monthNumber=${monthNumber}`, {}, {
+  toggleStudentFee(studentId: string, academicYear: number, monthNumber: number, revision: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/${studentId}/fees/toggle?academicYear=${academicYear}&monthNumber=${monthNumber}&revision=${revision}`, {}, {
       headers: getMultiTenantHeaders()
     });
   }

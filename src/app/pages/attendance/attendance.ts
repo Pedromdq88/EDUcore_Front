@@ -179,7 +179,15 @@ export class Attendance implements OnInit {
           this.status.set('Asistencia guardada.');
           this.loadMonth();
         },
-        error: e => this.error.set(apiErrorMessage(e, 'No se pudo guardar la asistencia'))
+        error: e => {
+            this.error.set(apiErrorMessage(e, 'No se pudo guardar la asistencia'));
+            if (e.status !== 409) return;
+            const day = this.date();
+            void this.dialogs.confirm(this.error() + ' ¿Descartás los cambios locales para cargar la lista actual?',
+              'Asistencia sin guardar', true, 'Actualizar lista').then(yes => {
+              if (yes && day && day === this.date()) this.openDay(day);
+            });
+          }
       });
   }
 

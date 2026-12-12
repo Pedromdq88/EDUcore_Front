@@ -14,6 +14,7 @@
           <strong>{{academicYear||'Cargando…'}}</strong>
         </p>
       </div>
+      @defer (on idle) { <app-statistics [feesOnly]="true"></app-statistics> }
     </header>
     <ng-container *ngTemplateOutlet="feeContacts"></ng-container>
     <div class="fee-search-row">
@@ -88,7 +89,7 @@
         }
       </div>
     </div>
-    <section class="fee-panel">
+    <section #statement class="fee-panel">
       <div class="fee-student-summary">
         <div>
           <small>Estudiante</small>
@@ -109,6 +110,9 @@
       </div>
       <div class="fee-section-title">
         <h3>Cronograma de aranceles</h3>
+        @if(!editMode && !feesLoading && fees().length && !error){
+          <button class="eco-print-button" type="button" (click)="printReport(statement)">Imprimir o guardar PDF</button>
+        }
         @if(editMode){
           <span class="fee-edit-indicator">Modo edición activo: pulsá los meses para cambiar su estado</span>
         }

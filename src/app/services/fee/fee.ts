@@ -13,12 +13,12 @@ export class FeeService {
       headers: getMultiTenantHeaders()
     });
   }
-  toggleStudentFee(studentId: string, academicYear: number, monthNumber: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/students/${studentId}/fees/toggle?academicYear=${academicYear}&monthNumber=${monthNumber}`, {}, {
+  toggleStudentFee(studentId: string, academicYear: number, monthNumber: number, revision: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/students/${studentId}/fees/toggle?academicYear=${academicYear}&monthNumber=${monthNumber}&revision=${revision}`, {}, {
       headers: getMultiTenantHeaders()
     });
   }
-  savePayments(studentId: string, academicYear: number, changes: { monthNumber: number; paid: boolean }[]): Observable<any[]> {
+  savePayments(studentId: string, academicYear: number, changes: { monthNumber: number; paid: boolean; revision: number }[]): Observable<any[]> {
     return this.http.put<any[]>(`${this.apiUrl}/students/${encodeURIComponent(studentId)}/fees/payments`, changes, {
       headers: getMultiTenantHeaders(), params: { academicYear }
     });

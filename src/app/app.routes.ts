@@ -12,7 +12,7 @@ import { TutorDetail } from './pages/tutor/tutor-detail/tutor-detail';
 import { TenantDetail } from './pages/tenant/tenant-detail/tenant-detail';
 import { TenantForm } from './pages/tenant/tenant-form/tenant-form';
 import { YearPromotion } from './pages/year-promotion/year-promotion';
-import { FeeList } from './pages/fee/fee-list/fee-list';
+
 import { FeeDetail } from './pages/fee/fee-detail/fee-detail';
 import { ShiftList } from './pages/shift/shift-list/shift-list';
 import { authGuard } from './guards/auth-guard';
@@ -189,7 +189,7 @@ export const routes: Routes = [
   },
   {
     path: 'fees',
-    component: FeeList,
+    loadComponent: () => import('./pages/fee/fee-list/fee-list').then(module => module.FeeList),
     canActivate: [authGuard],
     data: {
       roles: CAPABILITY_ROLES['fees']

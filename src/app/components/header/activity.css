@@ -1,0 +1,8 @@
+button{cursor:pointer;color:#145566;background:#edf5f6;border:0;border-radius:.6rem;font:inherit;font-weight:600;padding:.55rem .8rem}
+button:disabled{opacity:.55;cursor:default}.bell{position:relative;display:grid;padding:.4rem;background:none}.bell b{position:absolute;right:-4px;top:-4px;padding:2px 5px;border-radius:2rem;background:#ae3147;color:white;font-size:.68rem}
+dialog{padding:0;border:0;border-radius:1rem;width:min(94vw,36rem);max-height:88dvh;color:#15364b;text-align:left;white-space:normal;box-shadow:0 16px 70px #102f4933;font-size:.91rem}
+dialog::backdrop{background:#112a426e}header,nav,.tools{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}header,.tools{justify-content:space-between}header{background:#164457;color:white;padding:1rem}header button{padding:.2rem .6rem;font-size:1.3rem}h2{font-size:1.1rem;margin:0;color:inherit}
+nav,section{padding:1rem}section{padding-top:0;overflow:auto;max-height:57dvh}button[aria-pressed=true]{background:#096956;color:white}
+article{display:grid;gap:.42rem;margin:.7rem 0;border:1px solid #dbe6ec;border-radius:.8rem;padding:1rem;overflow-wrap:anywhere}
+.fresh{background:#effaf6;border-left:4px solid #088269}small{color:#506879}.danger{color:#99233c;background:#fff2f2}a{color:#086757}
+@media(max-width:420px){nav button{font-size:.8rem;padding:.5rem}}

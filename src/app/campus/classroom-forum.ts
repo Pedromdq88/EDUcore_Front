@@ -267,6 +267,7 @@ export class ClassroomForum implements OnInit {
   navigate(folders: Folder[]): void {
     if (this.busy()) return;
     this.error.set('');
+    this.draftStatus.set('');
     this.path.set(folders);
     this.material.set(null);
     this.deliveries.set([]);
@@ -294,6 +295,7 @@ export class ClassroomForum implements OnInit {
     this.error.set('');
     this.editingTask.set(null);
     this.folderForm.reset();
+    this.draftStatus.set('');
     this.editor.reset();
     this.editorMode.set(mode);
   }
@@ -347,6 +349,49 @@ export class ClassroomForum implements OnInit {
     control.markAsTouched();
   }
 
+  readonly draftStatus = signal('');
+  private draftUrl(space: ClassroomSpace): string {
+    return '/api/v1/auth/activity/draft/' + [space.academicYear, space.classroomId,
+      space.subjectId, this.folderId() ?? 'root'].map(encodeURIComponent).join('/');
+  }
+
+  async draft(action: 'save' | 'open' | 'discard'): Promise<void> {
+    const space = this.selected();
+    if (!space?.canPublish || this.busy() || this.editingTask() && this.editorMode()) return;
+    const url = this.draftUrl(space);
+    const options = { headers: getMultiTenantHeaders() };
+    if (action !== 'open') {
+      const yes = await this.dialogs.confirm(action === 'save'
+        ? 'Se reemplazará tu borrador de esta carpeta. Los archivos se adjuntan al publicar.'
+        : 'Se eliminará tu borrador de esta carpeta. Las publicaciones no cambian.',
+        action === 'save' ? 'Guardar borrador' : 'Eliminar borrador', action === 'discard',
+        action === 'save' ? 'Guardar' : 'Eliminar');
+      if (!yes || this.destroy.destroyed || this.busy() || this.selected() !== space || this.draftUrl(space) !== url) return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    this.draftStatus.set('');
+    const error = (e: unknown) => this.report(e, 'No se pudo acceder al borrador');
+    if (action === 'open') {
+      this.http.get<{kind: Kind; title: string; body: string; resourceUrl: string; dueDate: string | null}[]>(url, options)
+        .pipe(finalize(() => this.busy.set(false))).subscribe({ error, next: ([item]) => {
+          if (!item) { this.draftStatus.set('No hay borrador en esta carpeta.'); return; }
+          this.openEditor('material');
+          this.editor.patchValue({...item, dueDate: item.dueDate ?? ''});
+          this.draftStatus.set('Borrador privado. Volvé a adjuntar el archivo antes de publicar.');
+        }});
+      return;
+    }
+    const {file, dueDate, ...fields} = this.editor.getRawValue();
+    const request = action === 'save'
+      ? this.http.put<void>(url, {...fields, dueDate: fields.kind === 'TASK' && dueDate || null}, options)
+      : this.http.delete<void>(url, options);
+    request.pipe(finalize(() => this.busy.set(false))).subscribe({ error, next: () => {
+      this.draftStatus.set(action === 'save' ? 'Borrador privado guardado sin archivos. Se conserva al publicar.' : 'Borrador eliminado.');
+    }});
+  }
+
+
   publish(): void {
     const space = this.selected();
     if (!space?.canPublish || this.busy()) return;
@@ -382,7 +427,20 @@ export class ClassroomForum implements OnInit {
     if (this.busy()) event.preventDefault();
   }
 
+  readonly deliveryConflict = signal(false);
+
+  private deliveryFailure(error: {status: number}, message: string): void {
+    this.report(error, message);
+    this.deliveryConflict.set(error.status === 409);
+  }
+
   clearDeliveryDialog(): void {
+    const item = this.material();
+    if (item && this.deliveryConflict()) {
+      this.error.set('');
+      this.loadDeliveries(item);
+    }
+    this.deliveryConflict.set(false);
     this.dialogDelivery.set(null);
     this.reviewing.set(null);
     this.replacing.set(false);
@@ -403,7 +461,7 @@ export class ClassroomForum implements OnInit {
     const { body, file } = this.submission.getRawValue();
     this.busy.set(true);
     this.error.set('');
-    this.http.put<void>(target + '/submission', this.multipart({ body }, file), {
+    this.http.put<void>(target + '/submission', this.multipart({ body, submittedAt: this.dialogDelivery()?.submittedAt ?? null }, file), {
       headers: getMultiTenantHeaders().delete('Content-Type')
     })
       .pipe(finalize(() => this.busy.set(false))).subscribe({
@@ -414,7 +472,7 @@ export class ClassroomForum implements OnInit {
           this.sentMessage.set('Tu entrega quedó guardada.');
           this.loadDeliveries(item);
         },
-        error: e => this.report(e, 'No se pudo guardar la entrega')
+        error: e => this.deliveryFailure(e, 'No se pudo guardar la entrega')
       });
   }
 
@@ -434,9 +492,9 @@ export class ClassroomForum implements OnInit {
     this.busy.set(true);
     this.error.set('');
     this.http.put<void>(target + '/submissions/' + encodeURIComponent(delivery.studentId) + '/review',
-      this.review.getRawValue(), { headers: getMultiTenantHeaders() }).pipe(finalize(() => this.busy.set(false))).subscribe({
+      { ...this.review.getRawValue(), submittedAt: delivery.submittedAt, reviewedAt: delivery.reviewedAt }, { headers: getMultiTenantHeaders() }).pipe(finalize(() => this.busy.set(false))).subscribe({
         next: () => { this.deliveryDialog()?.nativeElement.close(); this.reviewing.set(null); this.loadDeliveries(item); },
-        error: e => this.report(e, 'No se pudo guardar la corrección')
+        error: e => this.deliveryFailure(e, 'No se pudo guardar la corrección')
       });
   }
 

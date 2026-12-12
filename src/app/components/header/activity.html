@@ -1,0 +1,37 @@
+<button class="bell" (click)="open()" aria-label="Actividad y seguridad" title="Actividad y seguridad">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM10 21h4"/></svg>
+  @if(unread().length){<b>{{unread().length}}</b>}
+</button>
+<dialog #panel aria-labelledby="activity-title">
+  <header><h2 id="activity-title">Actividad y seguridad</h2><button (click)="panel.close()" aria-label="Cerrar">×</button></header>
+  <nav>@for(t of director?['Avisos','Sesiones','Auditoría']:['Avisos','Sesiones'];track t){
+    <button [attr.aria-pressed]="tab===t" (click)="load(t)">{{t}}</button>
+  }</nav>
+  <section>
+    @if(error()){<p role="alert">{{error()}}</p><button (click)="load(tab)">Reintentar</button>}
+    @else if(busy()){<p role="status">Cargando…</p>}
+    @else if(tab==='Avisos'){
+      <div class="tools"><label><input type="checkbox" [formControl]="pending"> Solo sin leer</label>
+      <button [disabled]="!unread().length" (click)="mark(unread())">Marcar todos como leídos</button></div>
+      @for(n of pending.value?unread():notices();track n.id){
+        <article [class.fresh]="!n.seen"><small>{{n.subject}} · {{n.created|date:'dd/MM/yyyy HH:mm':'-0300'}}</small>
+          <strong>{{n.title}}</strong>
+          @if(n.due){<small>Entrega hasta el {{n.due|date:'dd/MM/yyyy'}}</small>}
+          <div class="tools"><a routerLink="/classroom-spaces" [queryParams]="{classroomId:n.roomId,subjectId:n.subjectId}" (click)="mark([n]);panel.close()">Abrir materia</a>
+          @if(!n.seen){<button (click)="mark([n])">Marcar como leído</button>}</div>
+        </article>
+      }@empty{<p>No hay avisos para mostrar.</p>}
+    }@else if(tab==='Sesiones'){
+      @for(s of sessions();track $index){<article><strong>{{s.isCurrent?'Sesión actual':'Otra sesión'}}</strong>Vence el {{s.expiresAt|date:'dd/MM/yyyy HH:mm':'-0300'}}</article>}
+      <button class="danger" [disabled]="sessions().length<2" (click)="revoke()">Cerrar las demás sesiones</button>
+    }@else if(director){
+      <input class="form-input" type="search" placeholder="Usuario, módulo, acción o fecha" aria-label="Filtrar registros cargados" [formControl]="query">
+      @for(e of filtered;track e.id){<article>
+        <small>{{e.occurredAt|date:'dd/MM/yyyy HH:mm':'-0300'}} · {{e.actorRole}}</small>
+        <strong>{{e.actor}}</strong>{{labels[e.operation]}} · {{e.route.replace('/api/v1/','')}}
+        @if(e.entityId){<small>Referencia · {{e.entityId}}</small>}
+      </article>}@empty{<p>No hay coincidencias entre los registros cargados.</p>}
+      @if(more){<button (click)="load(tab,true)">Cargar anteriores</button>}
+    }
+  </section>
+</dialog>

@@ -1,3 +1,4 @@
+import { printReport } from '../../print-report';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -12,15 +13,16 @@ import { notBlank } from '../../validators/form.validator';
 interface Person { id: string; name: string; }
 interface Period { id: string; name: string; startsOn: string; endsOn: string; }
 interface Section { roomId: string; roomName: string; shift: string; subjectId: string; subjectName: string; }
-interface Overview { year: number; periods: Period[]; sections: Section[]; students: Person[]; }
+interface Closure {period:string;room:string;shift:string;revision:number;closed:boolean;actor:string;reason:string;changedAt:string}
+interface Overview { closures?:Closure[]; year: number; periods: Period[]; sections: Section[]; students: Person[]; }
 interface Evaluation { id: string; title: string; date: string; taskId: string | null; }
 interface Task { id: string; title: string; dueDate: string | null; }
 interface Row { student: Person; grades: Record<string, number>; remark: string; average: number | null; graded: number; pending: number; }
-interface Sheet { evaluations: Evaluation[]; tasks: Task[]; rows: Row[]; }
+interface Sheet { revisions: Record<string,string>; evaluations: Evaluation[]; tasks: Task[]; rows: Row[]; }
 interface Assessment { id: string; title: string; date: string; grade: number | null; }
 interface SubjectResult { subjectId: string; subject: string; average: number | null; graded: number; pending: number; remark: string | null; assessments: Assessment[]; }
-interface Draft { student: Person; subjects: SubjectResult[]; latestVersion: number; }
-interface Report { id: string; year: number; period: string; student: string; room: string; shift: string; version: number; publishedAt: string; subjects: SubjectResult[]; }
+interface Draft { fingerprint: string; student: Person; subjects: SubjectResult[]; latestVersion: number; }
+interface Report { definitive?:boolean; id: string; year: number; period: string; student: string; room: string; shift: string; version: number; publishedAt: string; subjects: SubjectResult[]; }
 interface Progress { subject: string; assessments: number; graded: number; expected: number; }
 type View = 'notes' | 'reports' | 'progress';
 const dateFormat = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,6 +34,7 @@ const dateFormat = /^\d{4}-\d{2}-\d{2}$/;
   styleUrl: './gradebook.css'
 })
 export class Gradebook implements OnInit {
+  readonly printReport = printReport;
   private readonly http = inject(HttpClient);
   private readonly dialogs = inject(UiDialogService);
   private readonly url = '/api/v1/gradebook';
@@ -199,11 +202,15 @@ export class Gradebook implements OnInit {
 
   async removeEvaluation(evaluation: Evaluation): Promise<void> {
     if (!this.teacher || this.busy()) return;
+    const url = this.evaluationUrl(evaluation);
+    const revision = this.sheet()?.revisions[evaluation.id];
+    if (!revision) return;
     if (!(await this.dialogs.confirm(evaluation.taskId
       ? 'La tarea dejará de contar para el borrador. Su corrección seguirá en Espacios de aula.'
       : 'Se quitarán la evaluación y sus notas del borrador. Los boletines publicados conservarán su versión.',
     'Quitar evaluación', true, 'Quitar'))) return;
-    this.write(this.http.delete<void>(this.evaluationUrl(evaluation), { headers: getMultiTenantHeaders() }),
+    if (this.busy() || !this.currentCourse() || url !== this.evaluationUrl(evaluation)) return;
+    this.write(this.http.delete<void>(url, { headers: getMultiTenantHeaders(), params: {revision} }),
       () => this.closeAndRefresh('Evaluación quitada.'), 'No se pudo quitar la evaluación');
   }
 
@@ -224,7 +231,8 @@ export class Gradebook implements OnInit {
     this.scores.markAllAsTouched();
     if (this.scores.invalid) return;
     const notes = Object.entries(this.scores.controls).filter(([,control]) => control.dirty)
-      .map(([studentId, control]) => ({ studentId, grade: control.value }));
+      .map(([studentId, control]) => ({ studentId, grade: control.value,
+        previous: String(this.sheet()?.rows.find(r => r.student.id === studentId)?.grades[evaluation.id] ?? '') }));
     if (!notes.length) { this.editor.set(null); return; }
     this.write(this.http.put<void>(this.evaluationUrl(evaluation) + '/notes', notes, { headers: getMultiTenantHeaders() }),
       () => this.closeAndRefresh('Notas guardadas.'), 'No se pudieron guardar las notas');
@@ -240,7 +248,8 @@ export class Gradebook implements OnInit {
   saveRemark(): void {
     const student = this.remarkStudent();
     if (!this.teacher || !student || this.remark.invalid || this.busy()) return;
-    this.write(this.http.put<void>(this.subjectUrl() + '/remark', { studentId: student.id, remark: this.remark.value },
+    this.write(this.http.put<void>(this.subjectUrl() + '/remark', { studentId: student.id, remark: this.remark.value,
+      previous: this.sheet()?.rows.find(r => r.student.id === student.id)?.remark },
       { headers: getMultiTenantHeaders() }), () => this.closeAndRefresh('Observación guardada.'),
     'No se pudo guardar la observación');
   }
@@ -254,16 +263,50 @@ export class Gradebook implements OnInit {
     this.error.set('');
   }
 
+  readonly history = computed(() => (this.overview()?.closures ?? []).filter(c =>
+    c.period === this.periodId() && c.room === this.currentCourse()?.roomId && c.shift === this.currentCourse()?.shift));
+  readonly closed = computed(() => !!this.history()[0]?.closed);
+  readonly complete = computed(() => this.canPublishCourse() &&
+    this.drafts().every(d => d.subjects.every(s => s.average !== null && !s.pending)));
+  readonly reason = new FormControl('', {nonNullable:true, validators:[
+    Validators.required, Validators.minLength(10), Validators.maxLength(500), Validators.pattern(/\S/)
+  ]});
+  async changeClosure(): Promise<void> {
+    const course = this.currentCourse();
+    const closing = !this.closed();
+    const reason = closing ? '' : this.reason.value.trim();
+    if (!course || !this.manager || this.busy() || this.loading() ||
+        (closing ? !this.complete() : this.reason.invalid || reason.length < 10)) return;
+    const url = this.courseUrl();
+    const fingerprints = closing ? this.drafts().map(d => d.fingerprint) : [];
+    const revision = this.history()[0]?.revision ?? 0;
+    const label = course.roomName + ' · ' + this.shiftLabel(course.shift) + ' · ' + this.period()?.name;
+    const message = closing ? 'Se publicarán ' + this.drafts().length +
+      ' boletines definitivos y se bloquearán las notas, observaciones y tareas vinculadas de todo el curso.'
+      : 'Se permitirá modificar las notas del curso. Las familias seguirán viendo la última versión publicada. Motivo: ' + reason;
+    if (!await this.dialogs.confirm(message, label, true, closing ? 'Cerrar y publicar' : 'Reabrir notas')) return;
+    if (this.busy() || this.courseUrl() !== url) return;
+    this.write(this.http.put<Closure>(url + '/closure', {closed:closing, reason, revision, fingerprints},
+      {headers:getMultiTenantHeaders()}), event => {
+      this.overview.update(o => o ? {...o,closures:[event,...(o.closures ?? [])]} : o);
+      this.reason.reset();
+      this.closeAndRefresh(closing ? 'Notas cerradas y boletines publicados.' : 'Notas reabiertas.');
+    }, 'No se pudo cambiar el cierre');
+  }
+
   async publish(draft?: Draft): Promise<void> {
     if (!this.manager || this.busy() || this.loading()) return;
     const target = draft ? [draft] : this.drafts();
     if (!target.length || target.some(d => !this.hasGrades(d))) return;
+    const url = this.courseUrl();
+    const fingerprints = target.map(d => d.fingerprint);
     const label = draft ? draft.student.name : 'todo el curso';
     const pending = target.some(d => d.subjects.some(s => s.average === null || s.pending > 0));
     const message = `Se guardará una nueva versión del boletín de ${label}, visible para estudiantes y tutores.`
       + (pending ? ' Hay materias sin notas o evaluaciones pendientes.' : '');
     if (!(await this.dialogs.confirm(message,'Publicar boletín',true,'Publicar'))) return;
-    this.write(this.http.post<number>(this.courseUrl() + '/publish', { studentId: draft?.student.id ?? null },
+    if (this.busy() || !this.currentCourse() || url !== this.courseUrl()) return;
+    this.write(this.http.post<number>(url + '/publish', { studentId: draft?.student.id ?? null, fingerprints },
       { headers: getMultiTenantHeaders() }), count => this.closeAndRefresh(
       count === 1 ? 'Boletín publicado.' : `${count} boletines publicados.`
     ), 'No se pudo publicar el boletín');
@@ -306,7 +349,22 @@ export class Gradebook implements OnInit {
     this.busy.set(true);
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: success,
-      error: e => this.error.set(apiErrorMessage(e, fallback))
+      error: e => {
+          this.error.set(apiErrorMessage(e, fallback));
+          if (e.status === 409 && this.currentCourse() && this.editor() !== 'period') {
+            const scope = this.courseUrl();
+            void this.dialogs.confirm(this.error() + ' ¿Querés descartar la edición local y actualizar el curso?',
+              'No se guardaron los cambios', true, 'Actualizar curso').then(yes => {
+              if (!yes || !this.currentCourse() || this.courseUrl() !== scope || this.busy()) return;
+              this.busy.set(true);
+              this.http.get<Overview>(this.url, { headers: getMultiTenantHeaders() })
+                .pipe(finalize(() => this.busy.set(false))).subscribe({
+                  next: data => { this.overview.set(data); this.editor.set(null); this.refresh(); },
+                  error: err => this.error.set(apiErrorMessage(err, 'No se pudo actualizar el curso'))
+                });
+            });
+          }
+        }
     });
   }
 

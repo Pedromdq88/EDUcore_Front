@@ -1,0 +1,53 @@
+<button type="button" class="launch" (click)="open(panel)" [attr.aria-label]="feesOnly()?'Reporte de cuotas':'Estadísticas'" title="Estadísticas">
+  <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 17V9 M10 17V3 M16 17V6"/></svg>
+  @if(feesOnly()){Reporte de cuotas}
+</button>
+<dialog #panel aria-label="Estadísticas del ciclo activo">
+  <header><strong>EduCore · Estadísticas</strong><button type="button" (click)="panel.close()" aria-label="Cerrar">✕</button></header>
+  @if(error()){<p role="alert">No se pudo cargar el reporte.</p><button (click)="open(panel)">Reintentar</button>}
+  @else if(data(); as d){
+    @if(!teacher && role!=='STUDENT'){
+      <nav>
+        <input aria-label="Buscar estudiante" placeholder="Buscar estudiante" [formControl]="search">
+        <select aria-label="Aula" [formControl]="room"><option value="">Todas las aulas</option>
+          @for(r of rooms;track r){<option [value]="r">{{r}}</option>}
+        </select>
+        @if(finance){
+          <select aria-label="Estado de cuotas" [formControl]="state">
+            <option value="">Todos los pagos</option><option value="late">Con vencidas</option>
+            <option value="pending">Con pendientes</option><option value="clear">Al día</option>
+          </select>
+        }
+        <button type="button" (click)="reset()">Limpiar</button>
+      </nav>
+    }
+    <section #report>
+      <h2>{{feesOnly()?'Estado de cuotas':titles[role]}} · {{d.year}}</h2>
+      <p>{{room.value}} {{search.value}} {{state.value==='late'?'Con vencidas':state.value==='pending'?'Con pendientes':state.value==='clear'?'Al día':''}}</p>
+      <div class="metrics">
+        @for(pair of cards;track pair[0]){
+          <article [class.warn]="pair[0]==='Vencidas' && pair[1]>0"><small>{{pair[0]}}</small><b>{{pair[1]}}</b></article>
+        }
+      </div>
+      @if(!teacher){
+        @if(rows.length){
+          <div class="scroll"><table>
+            <thead><tr><th>Estudiante / aula</th>
+              @if(!feesOnly()){<th>Faltas</th><th>Boletines</th><th>Entregas</th>}
+              @if(finance){<th>Pagas</th><th>Pendientes</th><th>Vencimientos impagos</th>}
+            </tr></thead>
+            <tbody>@for(row of rows;track row.id){
+              <tr><td>{{row.name}}<small>{{row.room}}</small></td>
+                @if(!feesOnly()){<td>{{row.absences}}</td><td>{{row.reports}}</td><td>{{row.submissions}}</td>}
+                @if(finance){<td>{{row.paid}}</td><td>{{row.pending}}</td><td [class.warn]="row.overdue">{{late(row)}}</td>}
+              </tr>
+            }</tbody>
+          </table></div>
+        } @else {<p>No hay estudiantes activos para esta selección.</p>}
+        @if(finance){<p>Se cuentan matrícula y cuotas de marzo a diciembre. Las futuras no se consideran deuda.</p>}
+        @if(!feesOnly()){<p>Las faltas incluyen las justificadas. Se cuenta un boletín por estudiante y período publicado.</p>}
+      }
+    </section>
+    <button type="button" class="launch" (click)="print(report)">Imprimir o guardar PDF</button>
+  } @else {<p role="status">Preparando estadísticas…</p>}
+</dialog>

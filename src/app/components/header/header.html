@@ -14,7 +14,7 @@
     <span class="divider">|</span>
     <span class="school-badge">{{ institution }}</span>
   </div>
-  <div class="header-right">
+  <div class="header-right">@defer (on idle) { <app-statistics></app-statistics> }<app-activity></app-activity>
     <div class="user-info">
       <p class="user-email">{{ email }}</p>
       <p class="user-role">{{ role }}</p>

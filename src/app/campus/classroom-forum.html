@@ -186,7 +186,7 @@
                       @if (delivery.status === 'MISSING') {
                         <p>Podés entregar ahora. Se registrará fuera de tiempo.</p>
                       }
-                      <button type="button" class="btn-primary" (click)="openDeliveryDialog(delivery)" [disabled]="busy()">{{delivery.submittedAt ? 'Modificar mi entrega' : 'Preparar entrega'}}</button>
+                      <button type="button" class="btn-primary" (click)="openDeliveryDialog(delivery)" [disabled]="busy() || deliveryConflict()">{{delivery.submittedAt ? 'Modificar mi entrega' : 'Preparar entrega'}}</button>
                     }
                   </article>
                 }
@@ -198,11 +198,14 @@
         } @else {
           <header class="folder-heading">
             <h4>{{path().at(-1)?.name ?? 'Contenido de la materia'}}</h4>
-            @if (space.canPublish && !editorMode()) {
+            @if (draftStatus()) { <p role="status" class="eco-muted">{{draftStatus()}}</p> }
+              @if (space.canPublish && !editorMode()) {
               <div class="actions">
                 <button type="button" class="btn-secondary" (click)="openEditor('folder')">+ Nueva carpeta</button>
                 <button type="button" class="btn-secondary" (click)="openEditor('material'); editor.controls.kind.setValue('NOTICE')">Nuevo aviso</button>
                 <button type="button" class="btn-primary" (click)="openEditor('material')">Publicar tarea</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="draft('open')">Mi borrador</button>
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="draft('discard')">Eliminar borrador</button>
               </div>
             }
           </header>
@@ -246,6 +249,9 @@
                 <label class="form-label">Fecha límite opcional
                   <input class="form-input" type="date" formControlName="dueDate" [attr.min]="editingTask() ? null : today()" max="2100-12-31">
                 </label>
+              }
+              @if (!editingTask()) {
+                <button type="button" class="btn-secondary" [disabled]="busy()" (click)="draft('save')">Guardar borrador sin archivos</button>
               }
               @if (editor.invalid && editor.touched) {
                 <p class="eco-field-error" role="alert">Completá el título y agregá texto, un enlace válido o un archivo compatible. Revisá la fecha si la ingresaste.</p>
@@ -301,6 +307,9 @@
     </header>
     <div class="dialog-body">
       @if (error()) { <p class="eco-error" role="alert">{{error()}}</p> }
+      @if (deliveryConflict()) {
+        <p role="status">No se guardaron tus cambios. Podés copiar el texto antes de cerrar. Al cerrar se actualizará la lista de entregas.</p>
+      }
       @if (role === 'TEACHER') {
         <section class="work-preview">
           <strong>Trabajo entregado</strong>
@@ -318,7 +327,7 @@
           </label>
           @if (review.invalid && review.touched) { <p class="eco-field-error" role="alert">Agregá un comentario o una nota de 0 a 10 con hasta dos decimales.</p> }
           <footer><button type="button" class="btn-secondary" [disabled]="busy()" (click)="deliveryDialog.close()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="busy()">Guardar corrección</button></footer>
+            <button type="submit" class="btn-primary" [disabled]="busy() || deliveryConflict()">Guardar corrección</button></footer>
         </form>
       } @else {
         <form [formGroup]="submission" (ngSubmit)="submit()" novalidate>
@@ -332,7 +341,7 @@
           </label>
           @if (submission.invalid && submission.touched) { <p class="eco-field-error" role="alert">Agregá texto o un archivo de formato compatible de hasta 5 MB.</p> }
           <footer><button type="button" class="btn-secondary" [disabled]="busy()" (click)="deliveryDialog.close()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="busy()">{{delivery.submittedAt ? 'Guardar nueva entrega' : 'Entregar tarea'}}</button></footer>
+            <button type="submit" class="btn-primary" [disabled]="busy() || deliveryConflict()">{{delivery.submittedAt ? 'Guardar nueva entrega' : 'Entregar tarea'}}</button></footer>
         </form>
       }
     </div>

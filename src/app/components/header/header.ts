@@ -1,3 +1,5 @@
+import { Statistics } from './statistics';
+import { Activity } from './activity';
 import { ChangeDetectorRef } from '@angular/core';
 import { inject } from '@angular/core';
 import { UiDialogService } from '../../services/ui-dialog/ui-dialog';
@@ -9,7 +11,7 @@ import { HttpClient } from '@angular/common/http';
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Activity, Statistics],
   templateUrl: './header.html',
   styleUrl: './header.css'
 })

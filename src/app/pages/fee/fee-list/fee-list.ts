@@ -1,3 +1,5 @@
+import { Statistics } from '../../../components/header/statistics';
+import { printReport } from '../../../print-report';
 import { ChangeDetectorRef } from '@angular/core';
 import { inject } from '@angular/core';
 import { UiDialogService } from '../../../services/ui-dialog/ui-dialog';
@@ -18,11 +20,12 @@ import { schoolDate } from '../../../utils/school-date';
 @Component({
   selector: 'app-fee-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, Statistics],
   templateUrl: './fee-list.html',
   styleUrl: './fee-list.css'
 })
 export class FeeList implements OnInit {
+  readonly printReport = printReport;
   private readonly formCdr = inject(ChangeDetectorRef);
   private readonly dialogs = inject(UiDialogService);
   readonly canDiscardForm = canDiscardForm;
@@ -332,7 +335,7 @@ export class FeeList implements OnInit {
       this.error = 'El ciclo lectivo debe estar entre 2000 y 2100.';
       return;
     }
-    const changes = [...this.pending].map(monthNumber => ({ monthNumber, paid: this.feeFor(monthNumber)?.status !== 'PAID' }));
+    const changes = [...this.pending].map(monthNumber => ({ monthNumber, revision: this.feeFor(monthNumber)?.paymentRevision, paid: this.feeFor(monthNumber)?.status !== 'PAID' }));
     if (!changes.length) {
       this.cancelEdit();
       return;
@@ -349,6 +352,17 @@ export class FeeList implements OnInit {
       },
       error: e => {
         this.busy = false;
+        if (e.status === 409) {
+          this.error = 'Las cuotas cambiaron. No se guardó ningún pago de este lote.';
+          const id = this.selectedStudentId;
+          void this.dialogs.confirm(this.error + ' ¿Descartás tu selección para ver los pagos actuales? Si cancelás, conservás tu vista.',
+            'Pagos desactualizados', true, 'Actualizar cuotas').then(yes => {
+              if (!yes || id !== this.selectedStudentId || this.busy) return;
+              void this.cancelEdit(false);
+              this.loadFees();
+            });
+          return;
+        }
         this.error = this.readError(e, 'No se pudieron guardar los cambios. Podés volver a intentarlo.');
       }
     });

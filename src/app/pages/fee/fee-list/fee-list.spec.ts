@@ -43,7 +43,7 @@ describe('FeeList', () => {
       http.expectOne('/api/v1/students/tutor-primaries').flush({});
       component.selectedStudentId = 'student';
       component.academicYear = 2026;
-      component.fees.set([{ monthNumber: 0, status: 'PAID' }, { monthNumber: 3, status: 'PENDING' }]);
+      component.fees.set([{ monthNumber: 0, status: 'PAID', paymentRevision: 2 }, { monthNumber: 3, status: 'PENDING', paymentRevision: 0 }]);
       component.editMode = true;
       component.togglePreview(0);
       component.togglePreview(1);
@@ -52,7 +52,7 @@ describe('FeeList', () => {
       component.savePayments();
       const request = http.expectOne('/api/v1/students/student/fees/payments?academicYear=2026');
       expect(request.request.method).toBe('PUT');
-      expect(request.request.body).toEqual([{ monthNumber: 0, paid: false }, { monthNumber: 3, paid: true }]);
+      expect(request.request.body).toEqual([{ monthNumber: 0, paid: false, revision: 2 }, { monthNumber: 3, paid: true, revision: 0 }]);
       request.flush([{ monthNumber: 0, status: 'OVERDUE' }, { monthNumber: 3, status: 'PAID' }]);
       expect(component.pendingCount).toBe(0);
       expect(component.statusFor(3)).toBe('PAID');

@@ -80,9 +80,10 @@
                 <div><span>Límite del ciclo</span><strong>{{view.policy.limitUnits === null ? 'Sin configurar' : format(view.policy.limitUnits)}}</strong></div>
                 <div><span>Justificadas</span><strong>{{format(view.excusedUnits)}}</strong></div>
                 @if (view.policy.limitUnits !== null) {
-                  <p [class.warning]="view.totalUnits >= view.policy.limitUnits">
+                  <p [class.warning]="view.totalUnits * 5 >= view.policy.limitUnits * 4">
                     @if (view.totalUnits > view.policy.limitUnits) { Límite superado por {{format(view.totalUnits - view.policy.limitUnits)}} }
                     @else if (view.totalUnits === view.policy.limitUnits) { Alcanzó el límite }
+                    @else if (view.totalUnits * 5 >= view.policy.limitUnits * 4) { Cerca del límite. Le quedan {{format(view.policy.limitUnits - view.totalUnits)}} faltas }
                     @else { Le quedan {{format(view.policy.limitUnits - view.totalUnits)}} faltas }
                   </p>
                 }
